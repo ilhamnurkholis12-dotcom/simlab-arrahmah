@@ -24,7 +24,6 @@ import { TransferModal } from './components/TransferModal';
 import { QRScannerModal } from './components/QRScannerModal';
 import { ItemDetailModal } from './components/ItemDetailModal';
 import { ExcelImportModal } from './components/ExcelImportModal';
-import { GoogleSheetsSyncModal } from './components/GoogleSheetsSyncModal';
 import { LoginScreen } from './components/LoginScreen';
 import { InventoryItem, LabId, TransactionType, LAB_DEFINITIONS } from './types/inventory';
 import {
@@ -993,10 +992,6 @@ const MainAppContent: React.FC = () => {
         onSuccessNavigate={(tab) => setActiveTab(tab)}
       />
 
-      <GoogleSheetsSyncModal
-        isOpen={isGoogleSheetsSyncOpen}
-        onClose={() => setIsGoogleSheetsSyncOpen(false)}
-      />
 
       <UserProfileModal
         isOpen={isProfileModalOpen}

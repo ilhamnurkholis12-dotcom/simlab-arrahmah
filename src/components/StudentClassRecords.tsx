@@ -9,15 +9,9 @@ import {
   ParsedExcelStudent,
 } from '../types/inventory';
 import {
-  isValidNisn,
-  generateFallbackNisn,
-  normalizeGender,
-} from '../services/googleAppsScriptService';
-import {
   GraduationCap,
   Users,
   UserPlus,
-  Plus,
   Upload,
   FileSpreadsheet,
   Search,
@@ -28,19 +22,34 @@ import {
   X,
   FileDown,
   Building2,
-  Calendar,
-  Layers,
-  BookOpen,
   Shield,
   ShieldAlert,
-  Info,
   Check,
   Lock,
   Download,
   Sparkles,
 } from 'lucide-react';
-
 import { matchId, safeParseScores, getSchoolUnit } from '../utils/helpers';
+
+// Helper lokal pengganti googleAppsScriptService
+const isValidNisn = (nisn?: string | null): boolean => {
+  if (!nisn) return false;
+  const cleaned = String(nisn).trim();
+  return cleaned.length >= 5 && cleaned !== '-' && !/^0+$/.test(cleaned);
+};
+
+const generateFallbackNisn = (seed: number): string => {
+  return `ARC${String(seed).padStart(6, '0')}`;
+};
+
+const normalizeGender = (gender?: string | null): 'Laki-laki' | 'Perempuan' => {
+  if (!gender) return 'Laki-laki';
+  const g = String(gender).trim().toLowerCase();
+  if (g.startsWith('p') || g.includes('perempuan') || g.includes('wanita') || g === 'f') {
+    return 'Perempuan';
+  }
+  return 'Laki-laki';
+};
 
 export const StudentClassRecords: React.FC = () => {
   const {
@@ -56,7 +65,6 @@ export const StudentClassRecords: React.FC = () => {
     updateLabStudent,
     deleteLabStudent,
     isAdmin,
-    isGuru,
     isHeadOfLab,
     canManageUsers,
     showToast,
@@ -67,11 +75,11 @@ export const StudentClassRecords: React.FC = () => {
   // Akun Laboran & Guru dibatasi sebagai READ-ONLY pada data siswa dan rombel.
   const isActualAdmin = Boolean(
     isAdmin ||
-    isHeadOfLab ||
-    currentUser?.role === 'KEPALA_LAB' ||
-    (currentUser as any)?.role === 'admin' ||
-    canManageUsers ||
-    (currentUser?.email || '').toLowerCase().trim() === 'ilham.nurkholis114@guru.sma.belajar.id'
+      isHeadOfLab ||
+      currentUser?.role === 'KEPALA_LAB' ||
+      (currentUser as any)?.role === 'admin' ||
+      canManageUsers ||
+      (currentUser?.email || '').toLowerCase().trim() === 'ilham.nurkholis114@guru.sma.belajar.id'
   );
 
   // Selected Class ID
@@ -250,7 +258,7 @@ export const StudentClassRecords: React.FC = () => {
     }
   };
 
-  // 4. Download Format Template Standar Excel (6 Kolom Konsisten dengan Google Sheets)
+  // 4. Download Format Template Standar Excel (6 Kolom Konsisten dengan Database)
   const handleDownloadStandardStudentTemplate = () => {
     const templateHeaders = [
       'NISN',
@@ -287,7 +295,7 @@ export const StudentClassRecords: React.FC = () => {
         Status_Keaktifan: 'Aktif',
       },
       {
-        NISN: '', // Jika kosong, juga otomatis aman digenerate tanpa tabrakan baris di Google Sheets
+        NISN: '', // Jika kosong, juga otomatis aman digenerate tanpa tabrakan baris di Firebase Firestore
         Nama_Lengkap_Santri: 'Khansa Humaira Zahid',
         Tingkat_Sekolah: 'SMP',
         Kelas_Rombel: 'VIII-A (SMP Terpadu)',
@@ -353,7 +361,6 @@ export const StudentClassRecords: React.FC = () => {
               const cleanCol = col.toLowerCase().replace(/[^a-z0-9]/g, '');
               const val = String(row[col]).trim();
 
-              // Deteksi Kolom: Nama_Lengkap_Santri
               if (
                 !rawNama &&
                 (cleanCol.includes('namalengkap') ||
@@ -365,9 +372,7 @@ export const StudentClassRecords: React.FC = () => {
                   cleanCol.includes('murid'))
               ) {
                 rawNama = val;
-              }
-              // Deteksi Kolom: NISN
-              else if (
+              } else if (
                 !rawNisn &&
                 (cleanCol.includes('nisn') ||
                   cleanCol.includes('noinduk') ||
@@ -377,9 +382,7 @@ export const StudentClassRecords: React.FC = () => {
                   cleanCol.includes('idsiswa'))
               ) {
                 rawNisn = val;
-              }
-              // Deteksi Kolom: Kelas_Rombel
-              else if (
+              } else if (
                 !rawKelas &&
                 (cleanCol.includes('kelasrombel') ||
                   cleanCol.includes('rombel') ||
@@ -389,9 +392,7 @@ export const StudentClassRecords: React.FC = () => {
                   cleanCol.includes('class'))
               ) {
                 rawKelas = val;
-              }
-              // Deteksi Kolom: Tingkat_Sekolah (SMP / SMA)
-              else if (
+              } else if (
                 !rawTingkat &&
                 (cleanCol.includes('tingkatsekolah') ||
                   cleanCol.includes('tingkat') ||
@@ -400,9 +401,7 @@ export const StudentClassRecords: React.FC = () => {
                   cleanCol.includes('sekolah'))
               ) {
                 rawTingkat = val;
-              }
-              // Deteksi Kolom: Jenis_Kelamin
-              else if (
+              } else if (
                 !rawGender &&
                 (cleanCol.includes('jeniskelamin') ||
                   cleanCol.includes('kelamin') ||
@@ -412,18 +411,14 @@ export const StudentClassRecords: React.FC = () => {
                   cleanCol === 'lp')
               ) {
                 rawGender = val;
-              }
-              // Deteksi Kolom: Status_Keaktifan
-              else if (
+              } else if (
                 !rawStatus &&
                 (cleanCol.includes('statuskeaktifan') ||
                   cleanCol.includes('keaktifan') ||
                   cleanCol.includes('status'))
               ) {
                 rawStatus = val;
-              }
-              // Deteksi Tahun Ajaran
-              else if (cleanCol.includes('tahun') || cleanCol.includes('ajaran')) {
+              } else if (cleanCol.includes('tahun') || cleanCol.includes('ajaran')) {
                 tahun = val || '2025/2026';
               }
             });
@@ -451,7 +446,6 @@ export const StudentClassRecords: React.FC = () => {
               cleanNamaLower !== 'nama santri' &&
               cleanNamaLower !== 'nama_lengkap_santri'
             ) {
-              // 1. Parsing & Normalisasi Kelas / Rombel (Memisahkan daftar santri ke rombel yang sesuai)
               let finalClassName = activeClass.nama_kelas;
               if (rawKelas && rawKelas.length > 0 && rawKelas !== '-') {
                 finalClassName = rawKelas.trim();
@@ -459,7 +453,6 @@ export const StudentClassRecords: React.FC = () => {
                 finalClassName = cleanSheetName;
               }
 
-              // 2. Validasi & Fallback NISN Unik (Cegah penimpaan entitas di Google Sheets)
               let finalNisn = '';
               let isFallback = false;
               if (isValidNisn(rawNisn)) {
@@ -469,17 +462,14 @@ export const StudentClassRecords: React.FC = () => {
                 isFallback = true;
               }
 
-              // 3. Tingkat Sekolah (SMP vs SMA)
               const inferredUnit: SchoolUnit = rawTingkat.toUpperCase().includes('SMP')
                 ? 'SMP'
                 : rawTingkat.toUpperCase().includes('SMA')
                 ? 'SMA'
                 : getSchoolUnit(finalClassName);
 
-              // 4. Jenis Kelamin
               const finalGender = normalizeGender(rawGender);
 
-              // 5. Status Keaktifan
               const finalStatus = rawStatus.toLowerCase().includes('pindah')
                 ? 'Pindah'
                 : rawStatus.toLowerCase().includes('keluar')
@@ -558,7 +548,6 @@ export const StudentClassRecords: React.FC = () => {
           setExcelErrorMsg(res.message);
         }
       } else {
-        // Single Class Mode: forces all into active class
         const singleList = excelParsedStudents.map((s) => ({
           nama_siswa: s.nama_siswa,
           nisn: s.nisn,
@@ -662,7 +651,6 @@ export const StudentClassRecords: React.FC = () => {
       const targetClassId = deleteConfirm.cls.id;
       const res = deleteLabClass(targetClassId);
       if (res.success) {
-        // Alihkan seleksi kelas secara aman ke rombel tersisa
         const remaining = classes.filter((c) => !matchId(c.id, targetClassId));
         if (remaining.length > 0) {
           setSelectedClassId(remaining[0].id);
@@ -711,7 +699,6 @@ export const StudentClassRecords: React.FC = () => {
               <span>Laboratorium IPA Terpadu SMP dan SMA IT Ar-Rahmah Cendekia</span>
             </div>
 
-            {/* Role indicator badge */}
             {isActualAdmin ? (
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-800 text-[11px] font-bold">
                 <Shield className="w-3.5 h-3.5 text-indigo-600" />
@@ -746,7 +733,6 @@ export const StudentClassRecords: React.FC = () => {
             <span>Unduh Excel</span>
           </button>
 
-          {/* Action Buttons: Tambah/Import Siswa & Buat Kelas HANYA untuk Admin (Kepala Lab) */}
           {isActualAdmin ? (
             <>
               <button
@@ -839,7 +825,6 @@ export const StudentClassRecords: React.FC = () => {
 
       {/* Class Selector Bar & Search Bar & Class Delete Button */}
       <div className="bg-white/95 backdrop-blur-xs p-5 sm:p-6 rounded-3xl border border-slate-200/90 shadow-sm space-y-4">
-        {/* Unit Tabs Filter (SMP IT vs SMA IT) */}
         <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
           <div className="flex items-center gap-1.5">
             <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mr-1">
@@ -849,7 +834,7 @@ export const StudentClassRecords: React.FC = () => {
               type="button"
               onClick={() => {
                 setUnitFilter('ALL');
-                if (classes.length > 0 && !classes.some(c => matchId(c.id, selectedClassId))) {
+                if (classes.length > 0 && !classes.some((c) => matchId(c.id, selectedClassId))) {
                   setSelectedClassId(classes[0].id);
                 }
               }}
@@ -865,8 +850,8 @@ export const StudentClassRecords: React.FC = () => {
               type="button"
               onClick={() => {
                 setUnitFilter('SMP');
-                const smp = classes.filter(c => getSchoolUnit(c.nama_kelas, c.unit) === 'SMP');
-                if (smp.length > 0 && !smp.some(c => matchId(c.id, selectedClassId))) {
+                const smp = classes.filter((c) => getSchoolUnit(c.nama_kelas, c.unit) === 'SMP');
+                if (smp.length > 0 && !smp.some((c) => matchId(c.id, selectedClassId))) {
                   setSelectedClassId(smp[0].id);
                 }
               }}
@@ -882,8 +867,8 @@ export const StudentClassRecords: React.FC = () => {
               type="button"
               onClick={() => {
                 setUnitFilter('SMA');
-                const sma = classes.filter(c => getSchoolUnit(c.nama_kelas, c.unit) === 'SMA');
-                if (sma.length > 0 && !sma.some(c => matchId(c.id, selectedClassId))) {
+                const sma = classes.filter((c) => getSchoolUnit(c.nama_kelas, c.unit) === 'SMA');
+                if (sma.length > 0 && !sma.some((c) => matchId(c.id, selectedClassId))) {
                   setSelectedClassId(sma[0].id);
                 }
               }}
@@ -907,7 +892,6 @@ export const StudentClassRecords: React.FC = () => {
         </div>
 
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-100">
-          {/* Class Select Dropdown / Tabs */}
           <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar flex-1">
             <span className="text-xs font-bold text-slate-500 uppercase tracking-wider shrink-0 mr-1">
               Pilih Kelas:
@@ -950,7 +934,6 @@ export const StudentClassRecords: React.FC = () => {
             )}
           </div>
 
-          {/* Delete Active Class Button (HANYA Kewenangan Admin / Kepala Lab) */}
           {isActualAdmin ? (
             <div className="flex items-center gap-2 shrink-0">
               <button
@@ -1356,7 +1339,6 @@ export const StudentClassRecords: React.FC = () => {
             </div>
 
             <div className="p-6 space-y-4 overflow-y-auto flex-1">
-              {/* Header Info & Template Download */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-1">
                 <span className="text-xs font-bold text-slate-700">Unggah File Excel Santri:</span>
                 <button
@@ -1370,7 +1352,6 @@ export const StudentClassRecords: React.FC = () => {
                 </button>
               </div>
 
-              {/* File Upload Area */}
               <div className="border-2 border-dashed border-slate-200 hover:border-teal-500 rounded-2xl p-6 text-center transition-colors bg-slate-50/50">
                 <input
                   type="file"
@@ -1400,18 +1381,16 @@ export const StudentClassRecords: React.FC = () => {
                 </div>
               )}
 
-              {/* Fallback NISN Alert Banner */}
               {excelParsedStudents.length > 0 && fallbackNisnCount > 0 && (
                 <div className="p-3.5 bg-amber-50/90 border border-amber-200/90 text-amber-900 text-xs rounded-2xl flex items-start gap-2.5">
                   <Sparkles className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                   <div className="leading-relaxed">
                     <span className="font-bold text-amber-950">Proteksi ID Unik NISN Aktif: </span>
-                    Ditemukan <strong>{fallbackNisnCount} santri</strong> dengan kolom NISN kosong atau bertanda strip (-). Sistem otomatis membuatkan ID unik khusus (contoh: <code className="bg-amber-100 text-amber-900 px-1 py-0.5 rounded font-mono text-[10.5px]">NISN-TIMESTAMP-RANDOM</code>) agar data santri tidak tertukar atau menimpa satu sama lain di Google Sheets.
+                    Ditemukan <strong>{fallbackNisnCount} santri</strong> dengan kolom NISN kosong atau bertanda strip (-). Sistem otomatis membuatkan ID unik khusus (contoh: <code className="bg-amber-100 text-amber-900 px-1 py-0.5 rounded font-mono text-[10.5px]">ARC000001</code>) agar data santri tidak tertukar atau menimpa satu sama lain di Firebase Firestore.
                   </div>
                 </div>
               )}
 
-              {/* Mode Selection if data parsed */}
               {excelParsedStudents.length > 0 && (
                 <div className="space-y-3">
                   <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
@@ -1459,7 +1438,6 @@ export const StudentClassRecords: React.FC = () => {
                     </div>
                   </div>
 
-                  {/* Class distribution cards */}
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between text-xs font-semibold text-slate-700">
                       <span>Rombel & Kelas Terdeteksi:</span>
@@ -1490,7 +1468,6 @@ export const StudentClassRecords: React.FC = () => {
                     </div>
                   </div>
 
-                  {/* Student list preview (6 Standard Columns) */}
                   <div className="space-y-1">
                     <div className="flex items-center justify-between text-xs font-bold text-slate-700">
                       <span>Pratinjau Pemetaan Kolom (6 Field Standar):</span>
@@ -1710,11 +1687,10 @@ export const StudentClassRecords: React.FC = () => {
         </div>
       )}
 
-      {/* Modal 5: Dialog Konfirmasi Hapus In-App (Bypass pemblokiran window.confirm di iframe/sandbox) */}
+      {/* Modal 5: Dialog Konfirmasi Hapus In-App */}
       {deleteConfirm && deleteConfirm.isOpen && isActualAdmin && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-xs animate-in fade-in duration-150">
           <div className="bg-white w-full max-w-md rounded-3xl shadow-2xl border border-slate-200 overflow-hidden animate-in zoom-in-95 duration-200">
-            {/* Modal Header */}
             <div className="p-5 bg-rose-50/90 border-b border-rose-100 flex items-center justify-between">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-2xl bg-rose-100 border border-rose-200 text-rose-600 flex items-center justify-center shrink-0">
@@ -1736,7 +1712,6 @@ export const StudentClassRecords: React.FC = () => {
               </button>
             </div>
 
-            {/* Modal Content */}
             <div className="p-6 space-y-4">
               {deleteConfirm.type === 'STUDENT' && deleteConfirm.student && (
                 <div className="space-y-3">
@@ -1791,7 +1766,7 @@ export const StudentClassRecords: React.FC = () => {
                     {(deleteConfirm.activitiesCount ?? 0) > 0 && (
                       <div className="flex items-center justify-between text-xs">
                         <span className="font-semibold text-rose-600">Sesi Jurnal Terkait Ikut Dihapus:</span>
-                        <span className="font-mono font-bold text-xs bg-rose-50 text-rose-700 px-2 py-0.5 rounded-md border border-rose-200">
+                        <span className="font-mono font-bold text-xs bg-rose-50 text-rose-700 px-2.5 py-0.5 rounded-md border border-rose-200">
                           {deleteConfirm.activitiesCount} Sesi
                         </span>
                       </div>
@@ -1806,7 +1781,6 @@ export const StudentClassRecords: React.FC = () => {
                 </div>
               )}
 
-              {/* Action Buttons */}
               <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
                 <button
                   type="button"
