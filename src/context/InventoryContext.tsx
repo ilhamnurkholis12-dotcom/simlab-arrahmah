@@ -5,7 +5,6 @@ import {
   UserAccount,
   UserRole,
   LabId,
-  ItemCategory,
   TransactionType,
   PengaturanSistem,
   DEFAULT_PENGATURAN_SISTEM,
@@ -24,7 +23,6 @@ import {
   INITIAL_LAB_ACTIVITIES,
   LAB_DEFINITIONS,
   ToastMessage,
-  ToastType,
   ToolLoanRecord,
   LoanStatus,
   SchoolUnit,
@@ -35,15 +33,13 @@ import {
   CalibrationStatus,
   ParsedExcelStudent,
 } from '../types/inventory';
-import { getSchoolUnit } from '../utils/helpers';
-import { ExcelImportSummary, ExcelImportExecutionResult, DetectedLaboranUser } from '../types/excelImport';
+import { getSchoolUnit, matchId } from '../utils/helpers';
+import { ExcelImportSummary, ExcelImportExecutionResult } from '../types/excelImport';
 import {
   normalizeItemName,
   resolveCategory,
   mapJenisItem,
   resolveOfficialPicAccount,
-  isNettoUnit,
-  calculatePhysicalPackagingCount,
 } from '../utils/excelImportParser';
 import {
   INITIAL_ACCOUNTS,
@@ -52,31 +48,6 @@ import {
   INITIAL_TOOL_LOANS,
   INITIAL_CALIBRATIONS,
 } from '../data/initialInventory';
-import { matchId } from '../utils/helpers';
-import {
-  syncItemToGas,
-  syncUpdateItemInGas,
-  syncDeleteItemFromGas,
-  syncActivityToGas,
-  syncDeleteActivityFromGas,
-  syncUserToGas,
-  syncDeleteUserFromGas,
-  syncStudentToGas,
-  syncBatchStudentsToGas,
-  isValidNisn,
-  generateFallbackNisn,
-  normalizeGender,
-  syncDeleteStudentFromGas,
-  syncLoanToGas,
-  syncDeleteLoanFromGas,
-  syncTransactionToGas,
-  syncBannerToGas,
-  fetchAllGasData,
-  fetchSheetData,
-  mapGasRowToUser,
-  invalidateGasCache,
-  GasSyncStatus,
-} from '../services/googleAppsScriptService';
 import {
   COLLECTIONS,
   subscribeCollection,
@@ -104,6 +75,44 @@ import {
 } from '../data/labBanners';
 
 export const AUTHORIZED_HEAD_OF_LAB_EMAIL = 'Ilham.nurkholis114@guru.sma.belajar.id';
+
+// Helper pengganti dari googleAppsScriptService
+const isValidNisn = (nisn?: string | null): boolean => {
+  if (!nisn) return false;
+  const cleaned = String(nisn).trim();
+  return cleaned.length >= 5 && cleaned !== '-' && !/^0+$/.test(cleaned);
+};
+
+const generateFallbackNisn = (seed: number): string => {
+  return `ARC${String(seed).padStart(6, '0')}`;
+};
+
+const normalizeGender = (gender?: string | null): 'L' | 'P' => {
+  if (!gender) return 'L';
+  const g = String(gender).trim().toLowerCase();
+  if (g.startsWith('p') || g.includes('perempuan') || g.includes('wanita') || g === 'f') {
+    return 'P';
+  }
+  return 'L';
+};
+
+// Stub tipe status agar komponen UI (seperti TopBar) tidak error
+export interface GasSyncStatus {
+  isConnected: boolean;
+  isSyncing: boolean;
+  lastSyncTime: string | null;
+  errorMessage: string | null;
+  stats: {
+    stokAlat: number;
+    bahanKimia: number;
+    peminjaman: number;
+    slideshow: number;
+    jurnalPraktikum: number;
+    dataSiswa: number;
+    erapot: number;
+    pengguna: number;
+  };
+}
 
 interface InventoryContextType {
   // Toast Notification System (Non-intrusive User Feedback & ACL)
@@ -289,7 +298,7 @@ interface InventoryContextType {
   isAdmin: boolean;
   isGuru: boolean;
 
-  // Real-Time Google Apps Script Database Sync
+  // Status Sinkronisasi Cloud Firestore (Stub kompatibilitas TopBar)
   gasSyncStatus: GasSyncStatus;
   syncWithGoogleSheets: (isSilent?: boolean, forceRefresh?: boolean) => Promise<void>;
   loginAsync: (email: string, password?: string) => Promise<{ success: boolean; message: string }>;
@@ -400,11 +409,8 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     } catch {
       // ignore
     }
-    // Background sync to Google Sheets
-    normalizedList.forEach((slide, idx) => {
-      syncBannerToGas(slide, idx + 1);
-    });
   }, []);
+
   // Toast notifications state (max 4 concurrent floating alerts)
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
@@ -448,14 +454,13 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     localStorage.setItem(STORAGE_KEY_PASSWORD_LOGS, JSON.stringify(passwordChangeLogs));
   }, [passwordChangeLogs]);
 
-  // 0. Accounts state (persists detected real laboran accounts alongside initial staff)
+  // 0. Accounts state
   const [accounts, setAccounts] = useState<UserAccount[]>(() => {
     try {
       const savedAccounts = localStorage.getItem(STORAGE_KEY_ACCOUNTS);
       if (savedAccounts) {
         const parsed = JSON.parse(savedAccounts);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          // Ensure root Kepala Lab (Ilham Nurkholis Majid) is always present
           const hasHead = parsed.some(
             (a: UserAccount) =>
               (a.email || '').toLowerCase().trim() ===
@@ -506,7 +511,7 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     } catch {
       // ignore
     }
-    return null; // Pengguna wajib login terlebih dahulu melalui LoginScreen
+    return null;
   });
 
   // 2. Items
@@ -515,7 +520,6 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       const savedItems = localStorage.getItem(STORAGE_KEY_ITEMS);
       if (savedItems) {
         const parsed: InventoryItem[] = JSON.parse(savedItems);
-        // Kembalikan ke data asli jika sebelumnya sempat terkonversi menjadi 1 Botol
         return parsed.map((item) => {
           const nettoMatch = item.brandOrSpec?.match(/Netto:\s*(\d+(?:[.,]\d+)?)\s*([a-zA-Z]+)/i);
           if (nettoMatch && item.unit === 'Botol' && item.currentTotalStock === 1) {
@@ -557,7 +561,7 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     return INITIAL_TRANSACTIONS;
   });
 
-  // 4. System Settings (tabel: pengaturan_sistem)
+  // 4. System Settings
   const [settings, setSettings] = useState<PengaturanSistem>(() => {
     try {
       const savedSettings = localStorage.getItem(STORAGE_KEY_SETTINGS);
@@ -570,7 +574,6 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     return DEFAULT_PENGATURAN_SISTEM;
   });
 
-  // Persist to local storage
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY_ITEMS, JSON.stringify(items));
   }, [items]);
@@ -687,11 +690,14 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     localStorage.setItem(STORAGE_KEY_LAB_ACTIVITIES, JSON.stringify(labActivities));
   }, [labActivities]);
 
-  // Google Apps Script Real-Time Synchronization State
-  const [gasSyncStatus, setGasSyncStatus] = useState<GasSyncStatus>({
+  // Status Cloud Firestore (stub pengganti gasSyncStatus agar TopBar tidak error)
+  const [gasSyncStatus] = useState<GasSyncStatus>({
     isConnected: true,
     isSyncing: false,
-    lastSyncTime: null,
+    lastSyncTime: new Date().toLocaleTimeString('id-ID', {
+      hour: '2-digit',
+      minute: '2-digit',
+    }),
     errorMessage: null,
     stats: {
       stokAlat: 0,
@@ -705,205 +711,14 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     },
   });
 
-  // Sinkronisasi data real-time dengan Google Apps Script (GET semua sheet & hydrate state dengan Memory Cache)
-  const syncWithGoogleSheets = useCallback(
-    async (isSilent = false, forceRefresh = false) => {
-      setGasSyncStatus((prev) => ({ ...prev, isSyncing: true, errorMessage: null }));
-      try {
-        const res = await fetchAllGasData(undefined, forceRefresh);
-        if (res.success) {
-          // 1. Hydrate Stok_Alat & Bahan_Kimia
-          if (res.items.length > 0) {
-            setItems((prevItems) => {
-              const itemMap = new Map(prevItems.map((i) => [i.code || i.id, i]));
-              res.items.forEach((remote) => {
-                const key = remote.code || remote.id;
-                const existing = itemMap.get(key);
-                if (existing) {
-                  itemMap.set(key, {
-                    ...existing,
-                    ...remote,
-                    distribution: remote.distribution || existing.distribution,
-                    currentTotalStock: remote.currentTotalStock ?? existing.currentTotalStock,
-                  });
-                } else {
-                  itemMap.set(key, remote);
-                }
-              });
-              return Array.from(itemMap.values());
-            });
-          }
-
-          // 2. Hydrate Pengguna (User Accounts)
-          if (res.users.length > 0) {
-            setAccounts((prevAccounts) => {
-              const accMap = new Map(prevAccounts.map((a) => [a.email.toLowerCase().trim(), a]));
-              res.users.forEach((remoteUser) => {
-                const emailKey = remoteUser.email.toLowerCase().trim();
-                if (emailKey) {
-                  const existing = accMap.get(emailKey);
-                  if (existing) {
-                    accMap.set(emailKey, {
-                      ...existing,
-                      ...remoteUser,
-                      password: remoteUser.password || existing.password,
-                    });
-                  } else {
-                    accMap.set(emailKey, remoteUser);
-                  }
-                }
-              });
-              // Pastikan Kepala Lab utama selalu terdaftar
-              const headEmail = AUTHORIZED_HEAD_OF_LAB_EMAIL.toLowerCase().trim();
-              if (!accMap.has(headEmail)) {
-                accMap.set(headEmail, INITIAL_ACCOUNTS[0]);
-              }
-              return Array.from(accMap.values());
-            });
-          }
-
-          // 3. Hydrate Peminjaman Alat (Loans)
-          if (res.loans && res.loans.length > 0) {
-            setLoans((prevLoans) => {
-              const loanMap = new Map(prevLoans.map((l) => [l.code || l.id, l]));
-              res.loans.forEach((remoteLoan) => {
-                const key = remoteLoan.code || remoteLoan.id;
-                loanMap.set(key, remoteLoan);
-              });
-              return Array.from(loanMap.values());
-            });
-          }
-
-          // 4. Hydrate Slideshow / Informasi Lab (Banners)
-          if (res.banners && res.banners.length > 0) {
-            setSlides(res.banners);
-            try {
-              localStorage.setItem('simlab_custom_banners_v1', JSON.stringify(res.banners));
-            } catch {
-              // ignore
-            }
-          }
-
-          // 5. Hydrate Jurnal_Praktikum
-          if (res.activities.length > 0) {
-            setLabActivities((prevAct) => {
-              const actMap = new Map(prevAct.map((a) => [a.id, a]));
-              res.activities.forEach((remote) => {
-                if (!actMap.has(remote.id)) {
-                  actMap.set(remote.id, remote);
-                }
-              });
-              return Array.from(actMap.values());
-            });
-          }
-
-          // 6. Hydrate Data_Siswa (Pemisahan Kelas & Rombel Presisi)
-          if (res.students.length > 0) {
-            setClasses((prevClasses) => {
-              const updatedClasses = [...prevClasses];
-              let nextClassId = updatedClasses.length > 0 ? Math.max(...updatedClasses.map((c) => c.id)) + 1 : 1;
-              const classLookup = new Map<string, number>();
-              updatedClasses.forEach((c) => classLookup.set(c.nama_kelas.toLowerCase().trim(), c.id));
-
-              // Auto-register any new rombel from remote Data_Siswa
-              res.students.forEach((remote: any) => {
-                const rombelName = (remote.raw_kelas_rombel || '').trim();
-                if (rombelName && rombelName !== '-') {
-                  const key = rombelName.toLowerCase();
-                  if (!classLookup.has(key)) {
-                    const cId = nextClassId++;
-                    const unit = remote.unit || getSchoolUnit(rombelName);
-                    const newCls: LabClass = {
-                      id: cId,
-                      nama_kelas: rombelName,
-                      tahun_ajaran: '2025/2026',
-                      unit,
-                      created_at: new Date().toISOString(),
-                    };
-                    updatedClasses.push(newCls);
-                    classLookup.set(key, cId);
-                  }
-                }
-              });
-
-              // Map students with their respective kelas_id
-              setStudents((prevStudents) => {
-                const stdMap = new Map(prevStudents.map((s) => [s.id, s]));
-                const nisnMap = new Map(
-                  prevStudents.filter((s) => s.nisn && isValidNisn(s.nisn)).map((s) => [s.nisn!, s])
-                );
-
-                res.students.forEach((remote: any) => {
-                  const rombelName = (remote.raw_kelas_rombel || '').trim();
-                  let targetClassId = 1;
-                  if (rombelName && rombelName !== '-') {
-                    targetClassId = classLookup.get(rombelName.toLowerCase()) || 1;
-                  }
-
-                  const studentWithClass: LabStudent = {
-                    ...remote,
-                    kelas_id: targetClassId,
-                  };
-
-                  if (remote.nisn && isValidNisn(remote.nisn) && nisnMap.has(remote.nisn)) {
-                    const existing = nisnMap.get(remote.nisn)!;
-                    stdMap.set(existing.id, { ...existing, ...studentWithClass, id: existing.id });
-                  } else if (!stdMap.has(remote.id)) {
-                    stdMap.set(remote.id, studentWithClass);
-                  }
-                });
-
-                return Array.from(stdMap.values());
-              });
-
-              return updatedClasses;
-            });
-          }
-
-          const now = new Date().toLocaleTimeString('id-ID', {
-            hour: '2-digit',
-            minute: '2-digit',
-          });
-          setGasSyncStatus({
-            isConnected: true,
-            isSyncing: false,
-            lastSyncTime: now,
-            errorMessage: null,
-            stats: res.rawCounts,
-          });
-
-          if (!isSilent) {
-            showToast({
-              type: 'success',
-              title: 'Database Google Sheets Tersambung',
-              message: `Data termutakhir berhasil disinkronkan (${res.rawCounts.stokAlat} alat, ${res.rawCounts.bahanKimia} bahan, ${res.rawCounts.pengguna} user).`,
-              duration: 3500,
-            });
-          }
-        } else {
-          setGasSyncStatus((prev) => ({
-            ...prev,
-            isConnected: false,
-            isSyncing: false,
-            errorMessage: res.message,
-          }));
-        }
-      } catch (err: any) {
-        setGasSyncStatus((prev) => ({
-          ...prev,
-          isConnected: false,
-          isSyncing: false,
-          errorMessage: err.message || 'Gagal tersambung ke Google Apps Script',
-        }));
-      }
-    },
-    [showToast]
-  );
-
-  // Auto-sync real-time dari Google Apps Script saat SIMLAB pertama kali dimuat
-  useEffect(() => {
-    syncWithGoogleSheets(true);
-  }, [syncWithGoogleSheets]);
+  const syncWithGoogleSheets = useCallback(async () => {
+    showToast({
+      type: 'success',
+      title: 'Cloud Firestore Aktif',
+      message: 'Data disinkronkan otomatis secara real-time via Firebase.',
+      duration: 3000,
+    });
+  }, [showToast]);
 
   // Real-time listener Cloud Firestore (Otomatis sinkron di semua perangkat)
   useEffect(() => {
@@ -947,7 +762,6 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   // Helper Pengecekan Otoritas Akses Laboratorium (Access Control List)
   const canEditLab = (labId: LabId): boolean => {
     if (!currentUser) return false;
-    // 1. Kepala Lab / Super Administrator memiliki akses penuh ke seluruh lab
     if (
       currentUser.role === 'KEPALA_LAB' ||
       (currentUser.email || '').toLowerCase().trim() === AUTHORIZED_HEAD_OF_LAB_EMAIL.toLowerCase().trim() ||
@@ -955,7 +769,6 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     ) {
       return true;
     }
-    // 2. Guru pengampu hanya berhak mengedit laboratorium yang ditugaskan (assignedLab)
     return currentUser.assignedLab === labId;
   };
 
@@ -964,7 +777,6 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     activityData: NewLabActivityInput
   ): { success: boolean; message: string; record?: LabActivityRecord } => {
     try {
-      // Validasi Keamanan Hak Akses (Access Control List)
       if (!canEditLab(activityData.laboratorium)) {
         const errMsg = 'Akses Ditolak: Anda tidak memiliki otoritas untuk mengubah data laboratorium ini.';
         showToast({
@@ -1008,11 +820,10 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             });
           }
         } catch {
-          // ignore parsing error if custom string
+          // ignore
         }
       }
 
-      // Gunakan nilai spesifik jika dikirim manual, atau hasil hitung otomatis
       if (activityData.jumlah_hadir !== undefined) jumlahHadir = activityData.jumlah_hadir;
       if (activityData.jumlah_absen !== undefined) jumlahAbsen = activityData.jumlah_absen;
       const namaAbsen =
@@ -1047,9 +858,6 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         console.error('Gagal menyimpan jurnal praktikum ke localStorage:', err);
       }
 
-      // Real-time synchronization to Google Sheets (Jurnal_Praktikum & E_Rapot)
-      const matchedClass = classes.find((c) => c.id === newRecord.kelas_id);
-      syncActivityToGas(newRecord, matchedClass?.nama_kelas);
       upsertActivityInFirestore(newRecord).catch(console.error);
 
       const successMsg = 'Jurnal praktikum guru dan berita acara berhasil disimpan.';
@@ -1155,8 +963,6 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         console.error('Gagal menyimpan pembaruan lab activities ke localStorage:', err);
       }
 
-      // Optimistic background sync: Update di Google Sheets (Jurnal_Praktikum) & Firestore
-      syncActivityToGas(updatedRecord);
       upsertActivityInFirestore(updatedRecord).catch(console.error);
 
       const successMsg = 'Jurnal praktikum guru dan berita acara berhasil diperbarui.';
@@ -1186,7 +992,7 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     }
   };
 
-  // Fungsi Hapus Rekap Jurnal Praktikum (dengan ACL Check & Sinkronisasi Langsung ke localStorage)
+  // Fungsi Hapus Rekap Jurnal Praktikum
   const deleteLabActivity = (id: number): { success: boolean; message: string } => {
     try {
       const existing = labActivities.find((a) => a.id === id);
@@ -1216,8 +1022,6 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         console.error('Gagal menyimpan penghapusan lab activity ke localStorage:', err);
       }
 
-      // Optimistic background sync: Hapus dari sheet Jurnal_Praktikum & Firestore
-      syncDeleteActivityFromGas(id);
       deleteActivityFromFirestore(id).catch(console.error);
 
       showToast({
@@ -1249,14 +1053,17 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       return { success: false, message: errMsg };
     }
 
-    const beforeCount = labActivities.length;
+    const toDelete = labActivities.filter(
+      (a) => a.laboratorium === lab && a.kelas_id === Number(classId)
+    );
     const remaining = labActivities.filter(
       (a) => !(a.laboratorium === lab && a.kelas_id === Number(classId))
     );
-    const removedCount = beforeCount - remaining.length;
+    const removedCount = toDelete.length;
 
     setLabActivities(remaining);
     localStorage.setItem(STORAGE_KEY_LAB_ACTIVITIES, JSON.stringify(remaining));
+    toDelete.forEach((a) => deleteActivityFromFirestore(a.id).catch(console.error));
 
     const msg = `Berhasil mereset klaster ${LAB_DEFINITIONS[lab]?.shortName || lab} (${removedCount} rekaman jurnal dihapus).`;
     showToast({
@@ -1275,9 +1082,11 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       return { success: false, message: errMsg };
     }
 
-    const totalCount = labActivities.length;
+    const toDelete = [...labActivities];
+    const totalCount = toDelete.length;
     setLabActivities([]);
     localStorage.setItem(STORAGE_KEY_LAB_ACTIVITIES, JSON.stringify([]));
+    toDelete.forEach((a) => deleteActivityFromFirestore(a.id).catch(console.error));
 
     const msg = `Seluruh riwayat praktikum global (${totalCount} rekaman) berhasil di-wipe out dari database.`;
     showToast({
@@ -1367,9 +1176,6 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     const nextStudents = [...students, newStudentItem];
     setStudents(nextStudents);
     localStorage.setItem(STORAGE_KEY_LAB_STUDENTS, JSON.stringify(nextStudents));
-
-    // Real-time synchronization to Google Sheets (Data_Siswa) & Firestore
-    syncStudentToGas(newStudentItem, matchedClass?.nama_kelas);
     upsertStudentInFirestore(newStudentItem).catch(console.error);
 
     showToast({
@@ -1423,11 +1229,6 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     const nextStudents = [...students, ...newItems];
     setStudents(nextStudents);
     localStorage.setItem(STORAGE_KEY_LAB_STUDENTS, JSON.stringify(nextStudents));
-
-    // Real-time synchronization to Google Sheets (Data_Siswa) & Firestore
-    syncBatchStudentsToGas(
-      newItems.map((st) => ({ student: st, className: matchedClass?.nama_kelas }))
-    );
     newItems.forEach((st) => upsertStudentInFirestore(st).catch(console.error));
 
     showToast({
@@ -1536,7 +1337,7 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     };
   };
 
-  // 7. Hapus Siswa dari Rombel (Reaktif, Instant State Update & LocalStorage Sync & Dependencies Cleanup)
+  // 7. Hapus Siswa dari Rombel
   const deleteLabStudent = (id: number | string): { success: boolean; message: string } => {
     if (!isAdmin) {
       const errMsg = 'Akses Ditolak: Selain akun Admin (Kepala Lab), akun lainnya tidak dapat mengakses fitur hapus siswa di dalam kelas.';
@@ -1549,14 +1350,12 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       return { success: false, message: 'Data siswa dengan ID tersebut tidak ditemukan.' };
     }
 
-    // 1. Hapus siswa dari state & storage
     const nextStudents = students.filter((s) => !matchId(s.id, id));
     setStudents(nextStudents);
     try {
       localStorage.setItem(STORAGE_KEY_LAB_STUDENTS, JSON.stringify(nextStudents));
     } catch {}
 
-    // 2. Clear dependencies pada rekap aktivitas & nilai praktikum (sanitize orphaned student scores)
     let activitiesUpdated = false;
     const nextActivities = labActivities.map((act) => {
       try {
@@ -1568,12 +1367,14 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           ).length;
           const absenCount = filteredScores.length - hadirCount;
           activitiesUpdated = true;
-          return {
+          const updatedAct = {
             ...act,
             rekap_nilai_json: JSON.stringify(filteredScores),
             jumlah_hadir: hadirCount,
             jumlah_absen: absenCount,
           };
+          upsertActivityInFirestore(updatedAct).catch(console.error);
+          return updatedAct;
         }
       } catch {}
       return act;
@@ -1586,8 +1387,6 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       } catch {}
     }
 
-    // Optimistic background sync: Hapus dari sheet Data_Siswa & Firestore
-    syncDeleteStudentFromGas(id);
     deleteStudentFromFirestore(id).catch(console.error);
 
     showToast({
@@ -1603,9 +1402,8 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     };
   };
 
-  // 8. Hapus 1 Kelas Secara Keseluruhan (Cascade Delete Kelas + Seluruh Siswa + Jurnal Praktikum Terkait)
+  // 8. Hapus 1 Kelas Secara Keseluruhan (Cascade Delete di State, LocalStorage & Firestore)
   const deleteLabClass = (classId: number | string): { success: boolean; message: string } => {
-    // Keamanan Data: Fitur hapus kelas hanya kewenangan Admin (Kepala Lab)
     if (!isAdmin) {
       const errMsg = 'Akses Ditolak: Fitur hapus kelas hanya kewenangan Admin (Kepala Lab). Tingkatkan keamanan data rombel.';
       showToast({ type: 'error', title: 'Akses Ditolak (Akses Khusus Admin)', message: errMsg, duration: 5000 });
@@ -1623,7 +1421,6 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       return { success: false, message: 'Data kelas tidak ditemukan.' };
     }
 
-    // 1. Hapus data kelas
     const nextClasses = classes.filter((c) => !matchId(c.id, classId));
     setClasses(nextClasses);
     try {
@@ -1631,36 +1428,36 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     } catch {}
     deleteClassFromFirestore(classId).catch(console.error);
 
-    // 2. Hapus seluruh siswa yang berada di kelas ini (Cascade Deletion)
-    const countStudents = students.filter((s) => matchId(s.kelas_id, classId)).length;
+    const studentsToDelete = students.filter((s) => matchId(s.kelas_id, classId));
     const nextStudents = students.filter((s) => !matchId(s.kelas_id, classId));
     setStudents(nextStudents);
     try {
       localStorage.setItem(STORAGE_KEY_LAB_STUDENTS, JSON.stringify(nextStudents));
     } catch {}
+    studentsToDelete.forEach((s) => deleteStudentFromFirestore(s.id).catch(console.error));
 
-    // 3. Clear dependencies: Hapus seluruh sesi praktikum & berita acara yang terikat pada rombel ini
-    const countActivities = labActivities.filter((a) => matchId(a.kelas_id, classId)).length;
+    const activitiesToDelete = labActivities.filter((a) => matchId(a.kelas_id, classId));
     const nextActivities = labActivities.filter((a) => !matchId(a.kelas_id, classId));
     setLabActivities(nextActivities);
     try {
       localStorage.setItem(STORAGE_KEY_LAB_ACTIVITIES, JSON.stringify(nextActivities));
     } catch {}
+    activitiesToDelete.forEach((a) => deleteActivityFromFirestore(a.id).catch(console.error));
 
     showToast({
       type: 'success',
       title: 'Kelas & Seluruh Dependensi Dihapus',
-      message: `Rombel/Kelas "${targetClass.nama_kelas}" beserta ${countStudents} siswa dan ${countActivities} sesi aktivitas praktikum telah berhasil dihapus bersih.`,
+      message: `Rombel/Kelas "${targetClass.nama_kelas}" beserta ${studentsToDelete.length} siswa dan ${activitiesToDelete.length} sesi aktivitas praktikum telah berhasil dihapus bersih.`,
       duration: 5000,
     });
 
     return {
       success: true,
-      message: `Kelas "${targetClass.nama_kelas}" beserta ${countStudents} siswa dan ${countActivities} aktivitas praktikum berhasil dihapus.`,
+      message: `Kelas "${targetClass.nama_kelas}" beserta ${studentsToDelete.length} siswa dan ${activitiesToDelete.length} aktivitas praktikum berhasil dihapus.`,
     };
   };
 
-  // 9. Import Siswa Multi-Halaman / Multi-Rombel (Otomatis deteksi & pecah ke masing-masing kelas)
+  // 9. Import Siswa Multi-Halaman / Multi-Rombel
   const importMultiClassStudents = (
     records: ParsedExcelStudent[]
   ): { success: boolean; message: string; count: number; classesCount: number } => {
@@ -1683,8 +1480,8 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       };
     }
 
-    let currentClasses = [...classes];
-    let currentStudents = [...students];
+    const currentClasses = [...classes];
+    const currentStudents = [...students];
     let nextClassId = currentClasses.length > 0 ? Math.max(...currentClasses.map((c) => c.id)) + 1 : 1;
     let nextStudentId = currentStudents.length > 0 ? Math.max(...currentStudents.map((s) => s.id)) + 1 : 1;
 
@@ -1695,10 +1492,8 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
     let newClassesCreated = 0;
     const newStudentsToAdd: LabStudent[] = [];
-    const studentsWithClassForGas: Array<{ student: LabStudent; className: string }> = [];
 
     validRecords.forEach((rec, idx) => {
-      // 1. Parsing & Normalisasi Rombel / Kelas
       const rawClassName = (rec.nama_kelas || '').trim();
       const normClassName = rawClassName && rawClassName !== '-' ? rawClassName : 'Kelas Umum';
       const key = normClassName.toLowerCase();
@@ -1726,12 +1521,10 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         }
       }
 
-      // 2. Validasi & Fallback NISN (Mencegah collision di Google Sheets)
       const validNisn = isValidNisn(rec.nisn)
         ? String(rec.nisn).trim()
         : generateFallbackNisn(nextStudentId + idx);
 
-      // 3. Normalisasi Gender & Status
       const gender = normalizeGender(rec.jenis_kelamin);
       const rawStatus = (rec.status_keaktifan || 'aktif').toLowerCase();
       const studentStatus: StudentStatus = rawStatus.includes('pindah')
@@ -1752,10 +1545,6 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       };
 
       newStudentsToAdd.push(studentItem);
-      studentsWithClassForGas.push({
-        student: studentItem,
-        className: normClassName,
-      });
     });
 
     const finalStudents = [...currentStudents, ...newStudentsToAdd];
@@ -1767,14 +1556,12 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       localStorage.setItem(STORAGE_KEY_LAB_STUDENTS, JSON.stringify(finalStudents));
     } catch {}
 
-    // Real-time synchronization to Google Sheets (Data_Siswa) & Firestore
-    syncBatchStudentsToGas(studentsWithClassForGas);
     newStudentsToAdd.forEach((st) => upsertStudentInFirestore(st).catch(console.error));
 
     showToast({
       type: 'success',
       title: 'Import Multi-Rombel Sukses',
-      message: `Berhasil memetakan ${newStudentsToAdd.length} santri ke ${classMap.size} rombel (${newClassesCreated} rombel baru dibuat). Data tersinkronisasi ke Google Sheets.`,
+      message: `Berhasil memetakan ${newStudentsToAdd.length} santri ke ${classMap.size} rombel (${newClassesCreated} rombel baru dibuat). Data tersinkronisasi ke Cloud Firestore.`,
       duration: 6000,
     });
 
@@ -1861,19 +1648,17 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     }
   }, [currentUser]);
 
-  // Authority check: Hanya pengguna dengan email 'Ilham.nurkholis114@guru.sma.belajar.id' atau role 'KEPALA_LAB' / 'admin'
   const isHeadOfLab = Boolean(
     currentUser?.role === 'KEPALA_LAB' ||
     (currentUser as any)?.role === 'admin' ||
     (currentUser?.email || '').toLowerCase().trim() ===
       AUTHORIZED_HEAD_OF_LAB_EMAIL.toLowerCase().trim()
   );
-  // Hak Akses Ketat: HANYA Akun Admin (Kepala Lab) yang memiliki otoritas modifikasi data siswa/kelas & sistem
   const isAdmin = isHeadOfLab;
   const isGuru = currentUser?.role === 'GURU_IPA_SMP';
   const canManageUsers = isHeadOfLab;
 
-  // Auth methods - Restricted strictly to authorized staff & registered laboran accounts with mandatory password check
+  // Auth methods
   const login = (email: string, password?: string): boolean => {
     const cleanEmail = email.toLowerCase().trim();
     const found = accounts.find(
@@ -1883,7 +1668,6 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       if (found.status === 'nonaktif') {
         return false;
       }
-      // Validasi ketat kata sandi: wajib diisi dan harus cocok
       if (!password || password.trim() === '') {
         return false;
       }
@@ -1894,7 +1678,6 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       setCurrentUser(found);
       return true;
     }
-    // Unauthorized email
     return false;
   };
 
@@ -1903,8 +1686,6 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     password?: string
   ): Promise<{ success: boolean; message: string }> => {
     const cleanEmail = email.toLowerCase().trim();
-
-    // 1. Check local cache
     const found = accounts.find(
       (acc) => acc.email.toLowerCase().trim() === cleanEmail
     );
@@ -1917,41 +1698,8 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         setCurrentUser(found);
         return { success: true, message: 'Login berhasil.' };
       }
+      return { success: false, message: 'Kata sandi tidak sesuai.' };
     }
-
-    // 2. Query remote Google Sheets Pengguna
-    try {
-      const res = await fetchSheetData('Pengguna');
-      if (res.success && Array.isArray(res.data)) {
-        for (const row of res.data) {
-          const rowEmail = String(row.Email_Petugas || '').toLowerCase().trim();
-          if (rowEmail === cleanEmail) {
-            const rowPass = String(row.Kata_Sandi || 'labarcss2026');
-            if (password === rowPass) {
-              const mappedUser = mapGasRowToUser(row);
-              if (mappedUser) {
-                setAccounts((prev) => {
-                  const filtered = prev.filter(
-                    (a) => a.email.toLowerCase().trim() !== cleanEmail
-                  );
-                  return [...filtered, mappedUser];
-                });
-                setCurrentUser(mappedUser);
-                return {
-                  success: true,
-                  message: 'Login berhasil (terotentikasi via Google Sheets).',
-                };
-              }
-            } else {
-              return { success: false, message: 'Kata sandi tidak sesuai.' };
-            }
-          }
-        }
-      }
-    } catch {
-      // ignore
-    }
-
     return { success: false, message: 'Email atau kata sandi tidak cocok.' };
   };
 
@@ -1970,7 +1718,6 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   // USER ACCOUNT MANAGEMENT (KHUSUS: Ilham.nurkholis114@guru.sma.belajar.id)
   // --------------------------------------------------------------------------
 
-  // 1. Tambah Akun User Baru
   const addUserAccount = (data: {
     name: string;
     email: string;
@@ -2049,9 +1796,6 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     };
 
     setAccounts((prev) => [...prev, newAcc]);
-
-    // Real-time synchronization to Google Sheets (Pengguna) & Firestore
-    syncUserToGas(newAcc);
     upsertUserInFirestore(newAcc).catch(console.error);
 
     return {
@@ -2061,7 +1805,6 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     };
   };
 
-  // 2. Setting / Edit Akun User
   const updateUserAccount = (
     id: string,
     updates: Partial<UserAccount>
@@ -2093,7 +1836,6 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       }
     }
 
-    // Proteksi akun root Kepala Lab
     if (
       target.email.toLowerCase().trim() ===
       AUTHORIZED_HEAD_OF_LAB_EMAIL.toLowerCase().trim()
@@ -2138,8 +1880,6 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           if (currentUser?.id === id) {
             setCurrentUser(updated);
           }
-          // Optimistic background sync: Simpan pembaruan akun ke sheet Pengguna & Firestore
-          syncUserToGas(updated);
           upsertUserInFirestore(updated).catch(console.error);
           return updated;
         }
@@ -2150,7 +1890,6 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     return { success: true, message: 'Pengaturan akun user berhasil disimpan.' };
   };
 
-  // Update Foto Profil Akun Mandiri (JPG/PNG)
   const updateCurrentUserPhoto = (photoDataUrl: string): { success: boolean; message: string } => {
     if (!currentUser) return { success: false, message: 'Pengguna belum login.' };
 
@@ -2187,9 +1926,6 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     };
 
     setLoans((prev) => [newRecord, ...prev]);
-
-    // Real-time synchronization to Google Sheets (Peminjaman) & Firestore
-    syncLoanToGas(newRecord);
     upsertLoanInFirestore(newRecord).catch(console.error);
 
     showToast({
@@ -2201,7 +1937,7 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     return { success: true, message: 'Data peminjaman alat berhasil disimpan.', record: newRecord };
   };
 
-  // Pengembalian Alat Praktikum & Laporan Rusak / Pecah
+  // Pengembalian Alat Praktikum & Laporan Rusak / Pecah (Fixed: Atomic single setItems update)
   const returnToolLoan = (
     loanId: string,
     returnData: {
@@ -2225,61 +1961,76 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     const status: LoanStatus = isDamaged ? 'KEMBALI_RUSAK_PECAH' : 'KEMBALI_BAIK';
     const damagedQty = returnData.damagedQuantity ?? (isDamaged ? 1 : 0);
 
-    let updatedLoanForGas: ToolLoanRecord | null = null;
-    const updatedLoans = loans.map((l) => {
-      if (l.id === loanId) {
-        const updated: ToolLoanRecord = {
-          ...l,
-          status,
-          actualReturnDate: returnData.actualReturnDate,
-          returnedCondition: returnData.returnedCondition,
-          damagedQuantity: damagedQty,
-          damageIncidentReport: returnData.damageIncidentReport || '',
-          actionTaken: returnData.actionTaken || '',
-          notes: returnData.notes ? `${l.notes || ''} [Pengembalian: ${returnData.notes}]` : l.notes,
-        };
-        updatedLoanForGas = updated;
-        return updated;
-      }
-      return l;
-    });
+    const updatedLoan: ToolLoanRecord = {
+      ...loan,
+      status,
+      actualReturnDate: returnData.actualReturnDate,
+      returnedCondition: returnData.returnedCondition,
+      damagedQuantity: damagedQty,
+      damageIncidentReport: returnData.damageIncidentReport || '',
+      actionTaken: returnData.actionTaken || '',
+      notes: returnData.notes ? `${loan.notes || ''} [Pengembalian: ${returnData.notes}]` : loan.notes,
+    };
 
-    setLoans(updatedLoans);
+    setLoans((prev) => prev.map((l) => (l.id === loanId ? updatedLoan : l)));
+    upsertLoanInFirestore(updatedLoan).catch(console.error);
 
-    if (updatedLoanForGas) {
-      syncLoanToGas(updatedLoanForGas);
-      upsertLoanInFirestore(updatedLoanForGas).catch(console.error);
-    }
-
-    // Jika terjadi kerusakan / pecah, buat entri mutasi keluar dan update status kondisi pada barang inventaris
     if (isDamaged && damagedQty > 0) {
       const targetItem = items.find((i) => i.id === loan.itemId);
       if (targetItem) {
-        addTransaction({
+        const txDate = returnData.actualReturnDate || new Date().toISOString().split('T')[0];
+        const newTransaction: StockTransaction = {
+          id: `trx-${Date.now()}`,
           itemId: targetItem.id,
+          itemCode: targetItem.code,
+          itemName: targetItem.name,
           type: 'OUT',
           quantity: damagedQty,
-          date: returnData.actualReturnDate || new Date().toISOString().slice(0, 10),
+          date: txDate,
           targetLab: loan.targetLab,
           purpose: `Laporan Alat Rusak/Pecah saat Praktikum: ${loan.borrowerName} (${loan.borrowerClassOrDept})`,
           picName: loan.picOfficer || currentUser?.name || 'Petugas Lab',
           studentClassOrBatch: loan.borrowerClassOrDept,
           conditionStatus: returnData.returnedCondition === 'Rusak Ringan' ? 'Rusak Ringan' : 'Rusak Berat',
           notes: returnData.damageIncidentReport,
-        });
+          createdAt: new Date().toISOString(),
+        };
 
-        updateItem(targetItem.id, {
-          conditionGood: Math.max(0, targetItem.conditionGood - damagedQty),
-          conditionLightDamage:
-            returnData.returnedCondition === 'Rusak Ringan'
-              ? targetItem.conditionLightDamage + damagedQty
-              : targetItem.conditionLightDamage,
-          conditionHeavyDamage:
-            returnData.returnedCondition === 'Pecah / Rusak Berat' || returnData.returnedCondition === 'Hilang'
-              ? targetItem.conditionHeavyDamage + damagedQty
-              : targetItem.conditionHeavyDamage,
-          calibrationStatus: returnData.returnedCondition === 'Rusak Ringan' ? 'Perlu Kalibrasi' : targetItem.calibrationStatus,
-        });
+        setTransactions((prev) => [newTransaction, ...prev]);
+        upsertTransactionInFirestore(newTransaction).catch(console.error);
+
+        setItems((prev) =>
+          prev.map((it) => {
+            if (it.id !== targetItem.id) return it;
+            const newDist = { ...it.distribution };
+            newDist[loan.targetLab] = Math.max(0, (newDist[loan.targetLab] || 0) - damagedQty);
+            const totalDist =
+              newDist.FISIKA + newDist.KIMIA + newDist.BIOLOGI + newDist.SMP_TERPADU;
+
+            const updatedItem: InventoryItem = {
+              ...it,
+              distribution: newDist,
+              totalOut: it.totalOut + damagedQty,
+              currentTotalStock: totalDist,
+              conditionGood: Math.max(0, it.conditionGood - damagedQty),
+              conditionLightDamage:
+                returnData.returnedCondition === 'Rusak Ringan'
+                  ? it.conditionLightDamage + damagedQty
+                  : it.conditionLightDamage,
+              conditionHeavyDamage:
+                returnData.returnedCondition === 'Pecah / Rusak Berat' || returnData.returnedCondition === 'Hilang'
+                  ? it.conditionHeavyDamage + damagedQty
+                  : it.conditionHeavyDamage,
+              calibrationStatus:
+                returnData.returnedCondition === 'Rusak Ringan'
+                  ? 'Perlu Kalibrasi'
+                  : it.calibrationStatus,
+              lastUpdated: txDate,
+            };
+            upsertItemInFirestore(updatedItem).catch(console.error);
+            return updatedItem;
+          })
+        );
       }
     }
 
@@ -2292,7 +2043,7 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     return { success: true, message: 'Status peminjaman berhasil diperbarui.' };
   };
 
-  // Hapus Peminjaman & Pengembalian Alat (Role-Based Access Control)
+  // Hapus Peminjaman & Pengembalian Alat
   const deleteToolLoan = (loanId: string): { success: boolean; message: string } => {
     const isAuthorizedAdmin = Boolean(
       isAdmin ||
@@ -2338,9 +2089,7 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       console.error('Gagal menyimpan pembaruan peminjaman ke localStorage:', err);
     }
 
-    // Optimistic background sync: Hapus dari sheet Peminjaman & Firestore
     if (targetLoan) {
-      syncDeleteLoanFromGas(targetLoan.code || targetLoan.id);
       deleteLoanFromFirestore(targetLoan.code || targetLoan.id).catch(console.error);
     }
 
@@ -2391,7 +2140,6 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     }
   };
 
-  // Memoized Due & Overdue Calibrations for Automatic Dashboard Reminders
   const { dueCalibrations, overdueCalibrationsCount, dueSoonCalibrationsCount } = useMemo(() => {
     let overdue = 0;
     let dueSoon = 0;
@@ -2417,7 +2165,6 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     };
   }, [calibrations]);
 
-  // Tambah Rekam Kalibrasi Baru
   const addCalibrationRecord = (
     data: Omit<CalibrationRecord, 'id' | 'createdAt' | 'updatedAt' | 'status'>
   ): { success: boolean; message: string; record?: CalibrationRecord } => {
@@ -2445,7 +2192,6 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setCalibrations((prev) => [newRecord, ...prev]);
     upsertCalibrationInFirestore(newRecord).catch(console.error);
 
-    // Sinkronkan status pada item master jika ada
     if (data.itemId) {
       updateItem(data.itemId, {
         calibrationStatus:
@@ -2472,7 +2218,6 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     };
   };
 
-  // Update Data Kalibrasi
   const updateCalibrationRecord = (
     id: string,
     updates: Partial<CalibrationRecord>
@@ -2534,7 +2279,6 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     return { success: true, message: 'Data kalibrasi berhasil diperbarui.' };
   };
 
-  // Uji / Perbarui Kalibrasi Berkala Baru
   const performCalibrationTest = (
     id: string,
     testData: {
@@ -2603,7 +2347,6 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     return { success: true, message: 'Hasil kalibrasi berhasil diperbarui.' };
   };
 
-  // Hapus Rekam Kalibrasi
   const deleteCalibrationRecord = (id: string): { success: boolean; message: string } => {
     if (!isAdmin) {
       const errMsg = 'Akses Ditolak: Hanya Admin (Kepala Lab) yang berwenang menghapus rekam kalibrasi.';
@@ -2624,7 +2367,6 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     return { success: true, message: 'Data kalibrasi berhasil dihapus.' };
   };
 
-  // 3. Hapus Akun User
   const deleteUserAccount = (id: string): { success: boolean; message: string } => {
     if (!canManageUsers) {
       return {
@@ -2639,7 +2381,6 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       return { success: false, message: 'Akun user tidak ditemukan.' };
     }
 
-    // Proteksi Root: Akun Kepala Lab utama tidak boleh dihapus
     if (
       target.email.toLowerCase().trim() ===
       AUTHORIZED_HEAD_OF_LAB_EMAIL.toLowerCase().trim()
@@ -2652,9 +2393,6 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     }
 
     setAccounts((prev) => prev.filter((a) => a.id !== id));
-
-    // Optimistic background sync: Hapus dari sheet Pengguna di Google Sheets & Firestore
-    syncDeleteUserFromGas(target.id);
     deleteUserFromFirestore(target.id).catch(console.error);
 
     return {
@@ -2663,7 +2401,6 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     };
   };
 
-  // 4. Reset Kata Sandi User
   const resetUserPassword = (
     id: string,
     newPassword?: string
@@ -2704,7 +2441,6 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     };
   };
 
-  // 5. Permintaan Verifikasi Ganti Sandi via Email Mandiri
   const requestPasswordChangeVerification = (
     email: string
   ): {
@@ -2721,7 +2457,6 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       return { success: false, message: 'Email akun tidak terdaftar di sistem SIMLAB.' };
     }
 
-    // Generate 6 digit random OTP code
     const verificationCode = Math.floor(100000 + Math.random() * 900000).toString();
 
     const newLog: PasswordChangeLog = {
@@ -2748,7 +2483,6 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     };
   };
 
-  // 6. Verifikasi Kode & Simpan Kata Sandi Baru
   const verifyAndChangePassword = (
     email: string,
     code: string,
@@ -2771,7 +2505,6 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       };
     }
 
-    // Cari log verifikasi PENDING terbaru untuk email ini yang cocok kodenya
     const matchingLog = passwordChangeLogs.find(
       (log) =>
         log.userEmail.toLowerCase().trim() === cleanEmail &&
@@ -2788,7 +2521,6 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
     const nowIso = new Date().toISOString();
 
-    // Update password di daftar akun
     setAccounts((prev) =>
       prev.map((acc) => {
         if (acc.email.toLowerCase().trim() === cleanEmail) {
@@ -2807,7 +2539,6 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       })
     );
 
-    // Update log status menjadi VERIFIED
     setPasswordChangeLogs((prev) =>
       prev.map((log) => {
         if (log.id === matchingLog.id) {
@@ -2833,7 +2564,6 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     localStorage.removeItem(STORAGE_KEY_PASSWORD_LOGS);
   };
 
-  // Clean Reset: Kosongkan seluruh isi data inventory dan log_aktivitas (hapus data tiruan AI)
   const clearAllInventoryAndLogs = () => {
     setItems([]);
     setTransactions([]);
@@ -2865,13 +2595,10 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     };
 
     setItems((prev) => [newItem, ...prev]);
-
-    // Real-time synchronization to Google Sheets (Stok_Alat / Bahan_Kimia) & Firestore
-    syncItemToGas(newItem);
     upsertItemInFirestore(newItem).catch(console.error);
   };
 
-  // Update Item (Optimistic UI Update + Background Fast Batch GAS Sync & Firestore)
+  // Update Item
   const updateItem = (id: string, updates: Partial<InventoryItem>) => {
     setItems((prev) =>
       prev.map((item) => {
@@ -2879,7 +2606,6 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
         const updated = { ...item, ...updates, lastUpdated: new Date().toISOString().split('T')[0] };
 
-        // Ensure current total is synced with distribution if distribution was changed
         if (updates.distribution) {
           updated.currentTotalStock =
             (updates.distribution.FISIKA || 0) +
@@ -2888,16 +2614,13 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             (updates.distribution.SMP_TERPADU || 0);
         }
 
-        // Real-time optimistic synchronization to Google Sheets & Firestore
-        syncUpdateItemInGas(updated);
         upsertItemInFirestore(updated).catch(console.error);
-
         return updated;
       })
     );
   };
 
-  // Delete Item (Optimistic UI Update + Background GAS Delete Sync & Firestore)
+  // Delete Item
   const deleteItem = (id: string) => {
     const targetItem = items.find((item) => item.id === id);
     const remaining = items.filter((item) => item.id !== id);
@@ -2909,13 +2632,11 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     }
 
     if (targetItem) {
-      const isChem = targetItem.category === 'Bahan Kimia & Reagen';
-      syncDeleteItemFromGas(targetItem.code || targetItem.id, isChem);
       deleteItemFromFirestore(targetItem.code || targetItem.id).catch(console.error);
     }
   };
 
-  // Batch Delete Items (Admin / Kepala Lab Only - Optimistic UI + Background GAS Delete Sync & Firestore)
+  // Batch Delete Items
   const batchDeleteItems = (ids: string[]): { success: boolean; count: number; message: string } => {
     if (!isAdmin) {
       const errMsg = 'Akses Ditolak: Aksi hapus massal data inventaris hanya dapat dilakukan oleh Admin (Kepala Lab).';
@@ -2936,10 +2657,7 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       localStorage.setItem(STORAGE_KEY_ITEMS, JSON.stringify(remaining));
     } catch {}
 
-    // Asynchronous background deletion from Google Sheets & Firestore
     deletedItems.forEach((it) => {
-      const isChem = it.category === 'Bahan Kimia & Reagen';
-      syncDeleteItemFromGas(it.code || it.id, isChem);
       deleteItemFromFirestore(it.code || it.id).catch(console.error);
     });
 
@@ -2954,7 +2672,7 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     return { success: true, count: deletedCount, message: successMsg };
   };
 
-  // Batch Assign Items to Lab (Admin / Kepala Lab Only)
+  // Batch Assign Items to Lab
   const batchAssignItemsToLab = (
     ids: string[],
     targetLab: LabId | 'ALL'
@@ -2978,7 +2696,6 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
       const newDist: LabStockDistribution = { ...item.distribution };
       if (targetLab !== 'ALL') {
-        // Relocate total stock to the chosen lab
         newDist.FISIKA = 0;
         newDist.KIMIA = 0;
         newDist.BIOLOGI = 0;
@@ -3062,7 +2779,6 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       return { success: false, message: errMsg };
     }
 
-    // Check availability if OUT
     if (tx.type === 'OUT') {
       const currentLabStock = item.distribution[tx.targetLab] || 0;
       if (currentLabStock < tx.quantity) {
@@ -3097,8 +2813,6 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       createdAt: new Date().toISOString(),
     };
 
-    // Update synchronized stock
-    let updatedItemForGas: InventoryItem | null = null;
     setItems((prev) =>
       prev.map((it) => {
         if (it.id !== tx.itemId) return it;
@@ -3126,20 +2840,12 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           currentTotalStock: totalDist,
           lastUpdated: tx.date,
         };
-        updatedItemForGas = updated;
+        upsertItemInFirestore(updated).catch(console.error);
         return updated;
       })
     );
 
-    if (updatedItemForGas) {
-      syncItemToGas(updatedItemForGas);
-      upsertItemInFirestore(updatedItemForGas).catch(console.error);
-    }
-
-    // Optimistic background sync: Simpan rekam transaksi pemakaian ke sheet Penggunaan_Bahan & Firestore
-    syncTransactionToGas(newTransaction, item.unit);
     upsertTransactionInFirestore(newTransaction).catch(console.error);
-
     setTransactions((prev) => [newTransaction, ...prev]);
 
     const labName = LAB_DEFINITIONS[tx.targetLab]?.shortName || tx.targetLab;
@@ -3217,7 +2923,6 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       createdAt: new Date().toISOString(),
     };
 
-    let transferredItemForGas: InventoryItem | null = null;
     setItems((prev) =>
       prev.map((it) => {
         if (it.id !== itemId) return it;
@@ -3234,20 +2939,12 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           currentTotalStock: totalDist,
           lastUpdated: today,
         };
-        transferredItemForGas = updated;
+        upsertItemInFirestore(updated).catch(console.error);
         return updated;
       })
     );
 
-    if (transferredItemForGas) {
-      syncItemToGas(transferredItemForGas);
-      upsertItemInFirestore(transferredItemForGas).catch(console.error);
-    }
-
-    // Optimistic background sync: Simpan rekam transfer mutasi antar lab ke Google Sheets & Firestore
-    syncTransactionToGas(newTx, item.unit);
     upsertTransactionInFirestore(newTx).catch(console.error);
-
     setTransactions((prev) => [newTx, ...prev]);
 
     const successMsg = `Berhasil transfer ${quantity} ${item.unit} "${item.name}" dari ${LAB_DEFINITIONS[fromLab]?.shortName} ke ${LAB_DEFINITIONS[toLab]?.shortName}.`;
@@ -3364,12 +3061,10 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   ): ExcelImportExecutionResult => {
     const isCleanReset = options?.cleanReset ?? true;
 
-    // 1. Clean Reset: Jika aktif, kosongkan data imitasi AI lama sepenuhnya
     const updatedItems: InventoryItem[] = isCleanReset ? [] : [...items];
     const newTransactions: StockTransaction[] = isCleanReset ? [] : [...transactions];
     const todayStr = new Date().toISOString().split('T')[0];
 
-    // 2. Kunci ke 4 Akun Resmi Saja - MATIKAN TOTAL PEMBUATAN AKUN BARU
     const execResult: ExcelImportExecutionResult = {
       itemsCreated: 0,
       itemsUpdated: 0,
@@ -3386,7 +3081,6 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     });
 
     summary.sheets.forEach((sheet) => {
-      // 1. Process Stok Awal (Bagian Atas)
       sheet.stokAwalRows.forEach((row) => {
         const normName = normalizeItemName(row.namaBarang);
         const existing = nameMap.get(normName);
@@ -3461,7 +3155,6 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         }
       });
 
-      // 2. Process Stok Masuk Baru (Bagian Bawah)
       sheet.stokMasukRows.forEach((row) => {
         const normName = normalizeItemName(row.namaBarang);
         const existing = nameMap.get(normName);
@@ -3581,7 +3274,6 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setItems(updatedItems);
     setTransactions(newTransactions);
 
-    // [FIREBASE] Upload batch seluruh hasil import Excel ke Firestore
     if (updatedItems.length > 0) {
       batchUpsertItemsInFirestore(updatedItems).catch((err) => {
         console.error('[Firestore] Gagal batch upload hasil import Excel:', err);
