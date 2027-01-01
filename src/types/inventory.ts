@@ -298,17 +298,17 @@ export const DEFAULT_KOP_CONFIG: KopBeritaAcaraConfig = {
   pjTitle: 'Kepala Laboratorium IPA Terpadu',
   pjInstansi: 'SMP dan SMA IT Ar-Rahmah Cendekia',
   pjNama: 'Ilham Nurkholis Majid, S. Pd., Gr.',
-  pjNip: '2025.14.02.03',
+  pjNip: 'NIP. 2025.14.02.03',
   // Slot 2 (Tengah): Mengetahui, Kepala Sekolah SMP IT
   kepalaLabTitle: 'Mengetahui, Kepala Sekolah SMP IT',
   kepalaLabInstansi: 'SMP IT Ar-Rahmah',
   kepalaLabNama: 'Putranto Bayu Aji, S. Pd. I., M. Ed.', // <-- Ganti dengan nama asli
-  kepalaLabNip: 'NIP: 2025.04.04.41 ', // <-- Ganti dengan NIPY asli
+  kepalaLabNip: 'NIP. 2025.04.04.41 ', // <-- Ganti dengan NIPY asli
   // Slot 3 (Kanan): Mengetahui, Kepala Sekolah SMA IT
   kepalaSekolahTitle: 'Mengetahui, Kepala Sekolah SMA IT',
   kepalaSekolahInstansi: 'SMA IT Ar-Rahmah Cendekia',
   kepalaSekolahNama: 'Narendra Ichiputra Hariyanto, S. Si., S. Pd.,M. Biomed.',
-  kepalaSekolahNip: 'NIP: 0925.0214.01',
+  kepalaSekolahNip: 'NIP. 0925.0214.01',
 };
 
 
