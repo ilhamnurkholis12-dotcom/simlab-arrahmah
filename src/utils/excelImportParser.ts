@@ -97,8 +97,10 @@ export function extractNumberAndUnit(input: string | number | null | undefined):
     else if (['roll', 'rol'].includes(rawPackUnit)) standardizedUnit = 'roll';
     else if (['jerigen', 'drigen'].includes(rawPackUnit)) standardizedUnit = 'jerigen';
     else if (['kit'].includes(rawPackUnit)) standardizedUnit = 'kit';
-    else if (['buah', 'bh', 'pcs', 'unit', 'lembar'].includes(rawPackUnit)) standardizedUnit = 'unit';
-
+    else if (['pcs'].includes(rawPackUnit)) standardizedUnit = 'pcs';
+    else if (['lembar'].includes(rawPackUnit)) standardizedUnit = 'lembar';
+    else if (['buah', 'bh', 'unit'].includes(rawPackUnit)) standardizedUnit = 'unit';
+    
     return { number: qty, unit: standardizedUnit };
   }
 
@@ -114,7 +116,7 @@ export function extractNumberAndUnit(input: string | number | null | undefined):
   let unit = unitMatch ? unitMatch[0].toLowerCase() : 'unit';
 
   // Standardize common unit names while keeping gram, ml, liter, roll, etc. intact!
-  if (['bh', 'buah', 'pcs', 'unit'].includes(unit)) unit = 'unit';
+  if (['bh', 'buah', 'unit'].includes(unit)) unit = 'unit';  
   else if (['btl', 'botol'].includes(unit)) unit = 'botol';
   else if (['pk', 'pack', 'pak'].includes(unit)) unit = 'pack';
   else if (['kotak', 'box'].includes(unit)) unit = 'kotak';
