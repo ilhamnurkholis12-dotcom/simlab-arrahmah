@@ -35,6 +35,7 @@ export const COLLECTIONS = {
   CLASSES: 'classes',
   USERS: 'users',
   CALIBRATIONS: 'calibrations',
+  CONFIG: 'app_config', // <-- baru
 } as const;
 
 // Helper agar objek tidak mengandung nilai `undefined` (Firestore menolak `undefined`)
@@ -197,4 +198,16 @@ export const subscribeAuthState = (
   callback: (user: FirebaseUser | null) => void
 ): Unsubscribe => {
   return onAuthStateChanged(auth, callback);
+};
+
+// ============================================================================
+// 10. APP CONFIG (SETTINGS, LOGO, FAVICON, KOP & SLIDESHOW)
+// ============================================================================
+export const upsertConfigInFirestore = async (
+  docId: 'settings' | 'kop_config' | 'slides',
+  data: Record<string, any>
+): Promise<void> => {
+  await setDoc(doc(db, COLLECTIONS.CONFIG, docId), cleanForFirestore(data), {
+    merge: true,
+  });
 };

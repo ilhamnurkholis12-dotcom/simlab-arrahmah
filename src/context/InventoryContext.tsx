@@ -51,7 +51,6 @@ import {
 import {
   firebaseSignIn,
   firebaseSignOut,
-  subscribeAuthState,
   COLLECTIONS,
   subscribeCollection,
   upsertItemInFirestore,
@@ -70,6 +69,7 @@ import {
   deleteUserFromFirestore,
   upsertCalibrationInFirestore,
   deleteCalibrationFromFirestore,
+  upsertConfigInFirestore
 } from '../services/firebaseService';
 import {
   LabBannerItem,
@@ -379,18 +379,21 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   });
 
   const updateSlides = useCallback((newSlides: LabBannerItem[]) => {
-    const normalizedList = newSlides.map((s) => ({
-      ...s,
-      url: normalizeMediaUrl(s.url),
-      posterUrl: s.posterUrl ? normalizeMediaUrl(s.posterUrl) : s.posterUrl,
-    }));
-    setSlides(normalizedList);
-    try {
-      localStorage.setItem('simlab_custom_banners_v1', JSON.stringify(normalizedList));
-    } catch {
-      // ignore
-    }
-  }, []);
+  const normalizedList = newSlides.map((s) => ({
+    ...s,
+    url: normalizeMediaUrl(s.url),
+    posterUrl: s.posterUrl ? normalizeMediaUrl(s.posterUrl) : s.posterUrl,
+  }));
+  setSlides(normalizedList);
+  try {
+    localStorage.setItem('simlab_custom_banners_v1', JSON.stringify(normalizedList));
+  } catch {
+    // ignore
+  }
+  upsertConfigInFirestore('slides', { id: 'slides', items: normalizedList }).catch((err) =>
+    console.error('[Firestore Error - Simpan Slideshow Media]', err)
+  );
+}, []);
 
   // Toast notifications state (max 4 concurrent floating alerts)
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
@@ -584,13 +587,17 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   }, [settings]);
 
   const updateSettings = (newSettings: Partial<PengaturanSistem>) => {
-    setSettings((prev) => ({
-      ...prev,
-      ...newSettings,
-      updated_at: new Date().toISOString().replace('T', ' ').substring(0, 19),
-      updated_by: currentUser?.name || 'Administrator',
-    }));
+  const next = {
+    ...settings,
+    ...newSettings,
+    updated_at: new Date().toISOString().replace('T', ' ').substring(0, 19),
+    updated_by: currentUser?.name || 'Administrator',
   };
+  setSettings(next);
+  upsertConfigInFirestore('settings', { ...next, id: 'settings' }).catch((err) =>
+    handleFirestoreError(err, 'Simpan Pengaturan & Logo')
+  );
+};
 
   const resetSettingsToDefault = () => {
     setSettings(DEFAULT_PENGATURAN_SISTEM);
@@ -622,11 +629,12 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   }, [kopConfig]);
 
   const updateKopConfig = (updates: Partial<KopBeritaAcaraConfig>) => {
-    setKopConfig((prev) => ({
-      ...prev,
-      ...updates,
-    }));
-  };
+  const next = { ...kopConfig, ...updates };
+  setKopConfig(next);
+  upsertConfigInFirestore('kop_config', { id: 'kop_config', ...next }).catch((err) =>
+    handleFirestoreError(err, 'Simpan KOP & Logo Berita Acara')
+  );
+};
 
   const resetKopConfigToDefault = () => {
     setKopConfig(DEFAULT_KOP_CONFIG);
@@ -713,6 +721,22 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     const unsubCalibrations = subscribeCollection<CalibrationRecord>(COLLECTIONS.CALIBRATIONS, (remoteCals) => {
       setCalibrations(remoteCals);
     });
+    const unsubConfig = subscribeCollection<{ id?: string; [key: string]: any }>(
+  COLLECTIONS.CONFIG,
+  (docs) => {
+    docs.forEach((d) => {
+      if (d.id === 'settings') {
+        const { id, ...rest } = d;
+        setSettings((prev) => ({ ...prev, ...rest }));
+      } else if (d.id === 'kop_config') {
+        const { id, ...rest } = d;
+        setKopConfig((prev) => ({ ...prev, ...rest }));
+      } else if (d.id === 'slides' && Array.isArray(d.items)) {
+        setSlides(d.items);
+      }
+    });
+  }
+);
 
     return () => {
       unsubItems();
@@ -723,6 +747,7 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       unsubClasses();
       unsubUsers();
       unsubCalibrations();
+      unsubConfig();
     };
   }, []);
 
