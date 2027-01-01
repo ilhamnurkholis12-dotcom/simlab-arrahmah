@@ -20,6 +20,14 @@ export function normalizeItemName(name: string): string {
 }
 
 /**
+ * Builds a strict per-lab composite key so identical item names in different Excel sheets
+ * are always kept separate per laboratory.
+ */
+function getLabItemKey(labId: LabId | 'ALL', name: string): string {
+  return `${labId}::${normalizeItemName(name)}`;
+}
+
+/**
  * Checks if a unit string represents a chemical/substance netto quantity (volume or mass)
  * rather than physical container/packaging count.
  */
@@ -355,9 +363,10 @@ export function parseExcelInventoryWorkbook(
     errors: [],
   };
 
+  // Strict per-lab key: barang bernama sama di sheet berbeda tetap dipisahkan sesuai sheet Excel
   const existingItemsMap = new Map<string, InventoryItem>();
   existingItems.forEach((item) => {
-    existingItemsMap.set(normalizeItemName(item.name), item);
+    existingItemsMap.set(getLabItemKey(item.primaryLab, item.name), item);
   });
 
   const currentStokAwalMap = new Map<string, { name: string; labId: LabId; index: number }>();
@@ -443,7 +452,7 @@ export function parseExcelInventoryWorkbook(
         };
 
         sheetResult.stokAwalRows.push(stokAwalRow);
-        currentStokAwalMap.set(normalizeItemName(rawName), {
+        currentStokAwalMap.set(getLabItemKey(labId, rawName), {
           name: rawName,
           labId,
           index: sheetResult.stokAwalRows.length - 1,
@@ -479,9 +488,9 @@ export function parseExcelInventoryWorkbook(
 
         const picName = extractPicName(rowStr, specificPicColVal);
 
-        const norm = normalizeItemName(rawName);
-        const existingInDb = existingItemsMap.get(norm);
-        const existingInStokAwal = currentStokAwalMap.has(norm);
+        const normKey = getLabItemKey(labId, rawName);
+        const existingInDb = existingItemsMap.get(normKey);
+        const existingInStokAwal = currentStokAwalMap.has(normKey);
 
         const isExisting = Boolean(existingInDb || existingInStokAwal);
         const matchedItemId = existingInDb?.id;

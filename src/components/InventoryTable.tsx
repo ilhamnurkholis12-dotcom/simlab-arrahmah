@@ -226,11 +226,9 @@ export const InventoryTable: React.FC<InventoryTableProps> = ({
         }
       }
 
-      // 1. Lab filter: if specific lab selected, either primaryLab === lab or distribution in that lab > 0
+      // 1. Strict Lab filter: hanya tampilkan barang yang primaryLab-nya sesuai tab (mengikuti sheet Excel)
       if (selectedLab !== 'ALL') {
-        const hasStockInLab = (item.distribution[selectedLab] || 0) > 0;
-        const isPrimaryLab = item.primaryLab === selectedLab || item.primaryLab === 'ALL';
-        if (!hasStockInLab && !isPrimaryLab) {
+        if (item.primaryLab !== selectedLab) {
           return false;
         }
       }
@@ -569,9 +567,7 @@ export const InventoryTable: React.FC<InventoryTableProps> = ({
           {(Object.keys(LAB_DEFINITIONS) as LabId[]).map((labId) => {
             const lab = LAB_DEFINITIONS[labId];
             const isSelected = selectedLab === labId;
-            const count = items.filter(
-              (i) => i.primaryLab === labId || i.primaryLab === 'ALL' || (i.distribution[labId] || 0) > 0
-            ).length;
+            const count = items.filter((i) => i.primaryLab === labId).length;
 
             return (
               <button
