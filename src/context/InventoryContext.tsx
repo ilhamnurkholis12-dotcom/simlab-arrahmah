@@ -3497,7 +3497,7 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             name: row.namaBarang,
             category,
             primaryLab: row.labId,
-            unit: 'unit',            
+            unit: (row as { unit?: string }).unit || 'unit',           
             initialStock2026: 0,
             totalIn: row.jumlahExtracted,
             totalOut: 0,
