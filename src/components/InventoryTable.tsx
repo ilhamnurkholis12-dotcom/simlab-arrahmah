@@ -62,12 +62,26 @@ export const InventoryTable: React.FC<InventoryTableProps> = ({
     updateMinStockThreshold,
     settings,
     schoolLevelFilter,
+    setSchoolLevelFilter,
     currentUser,
     isAdmin,
     isHeadOfLab,
     canManageUsers,
     showToast,
   } = useInventory();
+
+  // Handler tab lab: otomatis selaraskan schoolLevelFilter agar tidak bentrok (mis. klik IPA SMP saat TopBar masih di SMA)
+  const handleSelectLabTab = (labId: LabId | 'ALL') => {
+    onSelectLab(labId);
+    if (labId === 'SMP_TERPADU' && schoolLevelFilter === 'SMA') {
+      setSchoolLevelFilter('ALL');
+    } else if (
+      (labId === 'FISIKA' || labId === 'KIMIA' || labId === 'BIOLOGI') &&
+      schoolLevelFilter === 'SMP'
+    ) {
+      setSchoolLevelFilter('ALL');
+    }
+  };
 
   // Strict Role-Based Access Control (Admin / Kepala Lab Only)
   const isActualAdmin = Boolean(
@@ -191,23 +205,25 @@ export const InventoryTable: React.FC<InventoryTableProps> = ({
   // Filter items
   const filteredItems = useMemo(() => {
     return items.filter((item) => {
-      // 0. School Level Filter (from TopBar)
-      if (schoolLevelFilter === 'SMP') {
-        const isSmp =
-          item.primaryLab === 'SMP_TERPADU' ||
-          item.primaryLab === 'ALL' ||
-          (item.distribution.SMP_TERPADU || 0) > 0;
-        if (!isSmp) return false;
-      } else if (schoolLevelFilter === 'SMA') {
-        const isSma =
-          item.primaryLab === 'FISIKA' ||
-          item.primaryLab === 'KIMIA' ||
-          item.primaryLab === 'BIOLOGI' ||
-          item.primaryLab === 'ALL' ||
-          (item.distribution.FISIKA || 0) > 0 ||
-          (item.distribution.KIMIA || 0) > 0 ||
-          (item.distribution.BIOLOGI || 0) > 0;
-        if (!isSma) return false;
+      // 0. School Level Filter (from TopBar) — hanya diterapkan saat tab 'ALL' agar tidak bentrok dengan tab lab spesifik (mis. IPA SMP Terpadu)
+      if (selectedLab === 'ALL') {
+        if (schoolLevelFilter === 'SMP') {
+          const isSmp =
+            item.primaryLab === 'SMP_TERPADU' ||
+            item.primaryLab === 'ALL' ||
+            (item.distribution.SMP_TERPADU || 0) > 0;
+          if (!isSmp) return false;
+        } else if (schoolLevelFilter === 'SMA') {
+          const isSma =
+            item.primaryLab === 'FISIKA' ||
+            item.primaryLab === 'KIMIA' ||
+            item.primaryLab === 'BIOLOGI' ||
+            item.primaryLab === 'ALL' ||
+            (item.distribution.FISIKA || 0) > 0 ||
+            (item.distribution.KIMIA || 0) > 0 ||
+            (item.distribution.BIOLOGI || 0) > 0;
+          if (!isSma) return false;
+        }
       }
 
       // 1. Lab filter: if specific lab selected, either primaryLab === lab or distribution in that lab > 0
@@ -282,7 +298,7 @@ export const InventoryTable: React.FC<InventoryTableProps> = ({
 
   const resetAllFilters = () => {
     setSearchNameQuery('');
-    onSelectLab('ALL');
+    handleSelectLabTab('ALL');
     setSelectedCategory('ALL');
     setSelectedConditionFilter('ALL');
     setStartDateFilter('');
@@ -541,7 +557,7 @@ export const InventoryTable: React.FC<InventoryTableProps> = ({
         {/* Laboratory Filter Segmented Tabs */}
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 pt-1.5 no-scrollbar border-t border-slate-100">
           <button
-            onClick={() => onSelectLab('ALL')}
+            onClick={() => handleSelectLabTab('ALL')}
             className={`min-h-[36px] px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${
               selectedLab === 'ALL'
                 ? 'bg-slate-900 text-white shadow-xs'
@@ -554,13 +570,13 @@ export const InventoryTable: React.FC<InventoryTableProps> = ({
             const lab = LAB_DEFINITIONS[labId];
             const isSelected = selectedLab === labId;
             const count = items.filter(
-              (i) => i.primaryLab === labId || (i.distribution[labId] || 0) > 0
+              (i) => i.primaryLab === labId || i.primaryLab === 'ALL' || (i.distribution[labId] || 0) > 0
             ).length;
 
             return (
               <button
                 key={labId}
-                onClick={() => onSelectLab(labId)}
+                onClick={() => handleSelectLabTab(labId)}
                 className={`min-h-[36px] px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${
                   isSelected
                     ? 'bg-teal-800 text-white shadow-xs'
@@ -1070,28 +1086,28 @@ export const InventoryTable: React.FC<InventoryTableProps> = ({
                             <span className="font-mono text-xs font-semibold text-slate-500">
                               {item.code}
                             </span>
-                          <span aria-hidden="true" className="text-slate-300">
-                            ·
-                          </span>
-                          <span className="text-xs font-medium text-emerald-800">
-                            {item.primaryLab === 'ALL'
-                              ? 'Semua Lab'
-                              : LAB_DEFINITIONS[item.primaryLab]?.shortName}
-                          </span>
-                          {isUnderMin && (
-                            <span className="text-[10px] font-bold text-amber-800 bg-amber-100 px-1.5 py-0.5 rounded border border-amber-300">
-                              Stok Kritis
+                            <span aria-hidden="true" className="text-slate-300">
+                              ·
                             </span>
-                          )}
+                            <span className="text-xs font-medium text-emerald-800">
+                              {item.primaryLab === 'ALL'
+                                ? 'Semua Lab'
+                                : LAB_DEFINITIONS[item.primaryLab]?.shortName}
+                            </span>
+                            {isUnderMin && (
+                              <span className="text-[10px] font-bold text-amber-800 bg-amber-100 px-1.5 py-0.5 rounded border border-amber-300">
+                                Stok Kritis
+                              </span>
+                            )}
+                          </div>
+                          <h4 className="text-sm font-bold text-slate-900 mt-1">{item.name}</h4>
+                          <p className="text-xs text-slate-500 mt-0.5">
+                            {item.category} · Rak: {item.storageRack}
+                          </p>
                         </div>
-                        <h4 className="text-sm font-bold text-slate-900 mt-1">{item.name}</h4>
-                        <p className="text-xs text-slate-500 mt-0.5">
-                          {item.category} · Rak: {item.storageRack}
-                        </p>
                       </div>
-                    </div>
 
-                    <div className="text-right shrink-0">
+                      <div className="text-right shrink-0">
                         <div className="text-[11px] text-slate-400">Total Stok</div>
                         <div
                           className={`font-mono text-lg font-bold tabular-nums ${
@@ -1251,6 +1267,7 @@ export const InventoryTable: React.FC<InventoryTableProps> = ({
                 </div>
               </div>
             )}
+
             {/* Complete Printable Report Table (ALL filteredItems, no pagination, no checkboxes/actions) */}
             <div className="print-only">
               <table className="w-full text-left border-collapse print-table">
