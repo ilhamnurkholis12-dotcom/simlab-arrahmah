@@ -417,6 +417,22 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setToasts((prev) => [...prev.slice(-4), newToast]);
   }, []);
 
+  // Helper terpusat untuk menangani kegagalan sinkronisasi Firestore
+  const handleFirestoreError = useCallback(
+    (err: unknown, actionLabel: string) => {
+      console.error(`[Firestore Error - ${actionLabel}]`, err);
+      const errMessage =
+        err instanceof Error ? err.message : 'Cek koneksi internet atau izin Firestore Rules.';
+      showToast({
+        type: 'error',
+        title: 'Gagal Sinkron ke Firebase',
+        message: `Aksi "${actionLabel}" gagal tersimpan di cloud: ${errMessage}`,
+        duration: 6000,
+      });
+    },
+    [showToast]
+  );
+
   // Password change logs for email verification & admin monitoring
   const [passwordChangeLogs, setPasswordChangeLogs] = useState<PasswordChangeLog[]>(() => {
     try {
@@ -806,7 +822,9 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         console.error('Gagal menyimpan jurnal praktikum ke localStorage:', err);
       }
 
-      upsertActivityInFirestore(newRecord).catch(console.error);
+      upsertActivityInFirestore(newRecord).catch((err) =>
+        handleFirestoreError(err, 'Simpan Jurnal Praktikum')
+      );
 
       const successMsg = 'Jurnal praktikum guru dan berita acara berhasil disimpan.';
       showToast({
@@ -911,7 +929,9 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         console.error('Gagal menyimpan pembaruan lab activities ke localStorage:', err);
       }
 
-      upsertActivityInFirestore(updatedRecord).catch(console.error);
+      upsertActivityInFirestore(updatedRecord).catch((err) =>
+        handleFirestoreError(err, 'Perbarui Jurnal Praktikum')
+      );
 
       const successMsg = 'Jurnal praktikum guru dan berita acara berhasil diperbarui.';
       showToast({
@@ -970,7 +990,9 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         console.error('Gagal menyimpan penghapusan lab activity ke localStorage:', err);
       }
 
-      deleteActivityFromFirestore(id).catch(console.error);
+      deleteActivityFromFirestore(id).catch((err) =>
+        handleFirestoreError(err, 'Hapus Jurnal Praktikum')
+      );
 
       showToast({
         type: 'info',
@@ -1011,7 +1033,11 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
     setLabActivities(remaining);
     localStorage.setItem(STORAGE_KEY_LAB_ACTIVITIES, JSON.stringify(remaining));
-    toDelete.forEach((a) => deleteActivityFromFirestore(a.id).catch(console.error));
+    toDelete.forEach((a) =>
+      deleteActivityFromFirestore(a.id).catch((err) =>
+        handleFirestoreError(err, 'Reset Klaster Jurnal')
+      )
+    );
 
     const msg = `Berhasil mereset klaster ${LAB_DEFINITIONS[lab]?.shortName || lab} (${removedCount} rekaman jurnal dihapus).`;
     showToast({
@@ -1034,7 +1060,11 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     const totalCount = toDelete.length;
     setLabActivities([]);
     localStorage.setItem(STORAGE_KEY_LAB_ACTIVITIES, JSON.stringify([]));
-    toDelete.forEach((a) => deleteActivityFromFirestore(a.id).catch(console.error));
+    toDelete.forEach((a) =>
+      deleteActivityFromFirestore(a.id).catch((err) =>
+        handleFirestoreError(err, 'Wipe Out Jurnal Praktikum')
+      )
+    );
 
     const msg = `Seluruh riwayat praktikum global (${totalCount} rekaman) berhasil di-wipe out dari database.`;
     showToast({
@@ -1075,7 +1105,9 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     const nextClasses = [...classes, newClassItem];
     setClasses(nextClasses);
     localStorage.setItem(STORAGE_KEY_LAB_CLASSES, JSON.stringify(nextClasses));
-    upsertClassInFirestore(newClassItem).catch(console.error);
+    upsertClassInFirestore(newClassItem).catch((err) =>
+      handleFirestoreError(err, 'Tambah Rombel/Kelas')
+    );
 
     showToast({
       type: 'success',
@@ -1124,7 +1156,9 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     const nextStudents = [...students, newStudentItem];
     setStudents(nextStudents);
     localStorage.setItem(STORAGE_KEY_LAB_STUDENTS, JSON.stringify(nextStudents));
-    upsertStudentInFirestore(newStudentItem).catch(console.error);
+    upsertStudentInFirestore(newStudentItem).catch((err) =>
+      handleFirestoreError(err, 'Tambah Siswa')
+    );
 
     showToast({
       type: 'success',
@@ -1177,7 +1211,11 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     const nextStudents = [...students, ...newItems];
     setStudents(nextStudents);
     localStorage.setItem(STORAGE_KEY_LAB_STUDENTS, JSON.stringify(nextStudents));
-    newItems.forEach((st) => upsertStudentInFirestore(st).catch(console.error));
+    newItems.forEach((st) =>
+      upsertStudentInFirestore(st).catch((err) =>
+        handleFirestoreError(err, 'Import Siswa Excel')
+      )
+    );
 
     showToast({
       type: 'success',
@@ -1225,7 +1263,9 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     try {
       localStorage.setItem(STORAGE_KEY_LAB_STUDENTS, JSON.stringify(nextStudents));
     } catch {}
-    upsertStudentInFirestore(updated).catch(console.error);
+    upsertStudentInFirestore(updated).catch((err) =>
+      handleFirestoreError(err, 'Perbarui Data Siswa')
+    );
 
     showToast({
       type: 'success',
@@ -1270,7 +1310,9 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     try {
       localStorage.setItem(STORAGE_KEY_LAB_STUDENTS, JSON.stringify(nextStudents));
     } catch {}
-    upsertStudentInFirestore(updated).catch(console.error);
+    upsertStudentInFirestore(updated).catch((err) =>
+      handleFirestoreError(err, 'Perbarui Status Siswa')
+    );
 
     showToast({
       type: 'info',
@@ -1321,7 +1363,9 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             jumlah_hadir: hadirCount,
             jumlah_absen: absenCount,
           };
-          upsertActivityInFirestore(updatedAct).catch(console.error);
+          upsertActivityInFirestore(updatedAct).catch((err) =>
+            handleFirestoreError(err, 'Sinkronisasi Jurnal Setelah Hapus Siswa')
+          );
           return updatedAct;
         }
       } catch {}
@@ -1335,7 +1379,9 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       } catch {}
     }
 
-    deleteStudentFromFirestore(id).catch(console.error);
+    deleteStudentFromFirestore(id).catch((err) =>
+      handleFirestoreError(err, 'Hapus Siswa')
+    );
 
     showToast({
       type: 'success',
@@ -1374,7 +1420,9 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     try {
       localStorage.setItem(STORAGE_KEY_LAB_CLASSES, JSON.stringify(nextClasses));
     } catch {}
-    deleteClassFromFirestore(classId).catch(console.error);
+    deleteClassFromFirestore(classId).catch((err) =>
+      handleFirestoreError(err, 'Hapus Kelas')
+    );
 
     const studentsToDelete = students.filter((s) => matchId(s.kelas_id, classId));
     const nextStudents = students.filter((s) => !matchId(s.kelas_id, classId));
@@ -1382,7 +1430,11 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     try {
       localStorage.setItem(STORAGE_KEY_LAB_STUDENTS, JSON.stringify(nextStudents));
     } catch {}
-    studentsToDelete.forEach((s) => deleteStudentFromFirestore(s.id).catch(console.error));
+    studentsToDelete.forEach((s) =>
+      deleteStudentFromFirestore(s.id).catch((err) =>
+        handleFirestoreError(err, 'Hapus Siswa (Cascade Hapus Kelas)')
+      )
+    );
 
     const activitiesToDelete = labActivities.filter((a) => matchId(a.kelas_id, classId));
     const nextActivities = labActivities.filter((a) => !matchId(a.kelas_id, classId));
@@ -1390,7 +1442,11 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     try {
       localStorage.setItem(STORAGE_KEY_LAB_ACTIVITIES, JSON.stringify(nextActivities));
     } catch {}
-    activitiesToDelete.forEach((a) => deleteActivityFromFirestore(a.id).catch(console.error));
+    activitiesToDelete.forEach((a) =>
+      deleteActivityFromFirestore(a.id).catch((err) =>
+        handleFirestoreError(err, 'Hapus Jurnal (Cascade Hapus Kelas)')
+      )
+    );
 
     showToast({
       type: 'success',
@@ -1461,7 +1517,9 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         currentClasses.push(newClass);
         classMap.set(key, targetClassId);
         newClassesCreated++;
-        upsertClassInFirestore(newClass).catch(console.error);
+        upsertClassInFirestore(newClass).catch((err) =>
+          handleFirestoreError(err, 'Import Kelas Multi-Rombel')
+        );
       } else {
         const found = currentClasses.find((c) => c.id === targetClassId);
         if (found) {
@@ -1504,7 +1562,11 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       localStorage.setItem(STORAGE_KEY_LAB_STUDENTS, JSON.stringify(finalStudents));
     } catch {}
 
-    newStudentsToAdd.forEach((st) => upsertStudentInFirestore(st).catch(console.error));
+    newStudentsToAdd.forEach((st) =>
+      upsertStudentInFirestore(st).catch((err) =>
+        handleFirestoreError(err, 'Import Siswa Multi-Rombel')
+      )
+    );
 
     showToast({
       type: 'success',
@@ -1744,7 +1806,9 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     };
 
     setAccounts((prev) => [...prev, newAcc]);
-    upsertUserInFirestore(newAcc).catch(console.error);
+    upsertUserInFirestore(newAcc).catch((err) =>
+      handleFirestoreError(err, 'Tambah Akun Pengguna')
+    );
 
     return {
       success: true,
@@ -1828,7 +1892,9 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           if (currentUser?.id === id) {
             setCurrentUser(updated);
           }
-          upsertUserInFirestore(updated).catch(console.error);
+          upsertUserInFirestore(updated).catch((err) =>
+            handleFirestoreError(err, 'Perbarui Akun Pengguna')
+          );
           return updated;
         }
         return acc;
@@ -1849,7 +1915,9 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setAccounts((prev) =>
       prev.map((acc) => (acc.id === currentUser.id ? { ...acc, avatarUrl: photoDataUrl } : acc))
     );
-    upsertUserInFirestore(updated).catch(console.error);
+    upsertUserInFirestore(updated).catch((err) =>
+      handleFirestoreError(err, 'Perbarui Foto Profil')
+    );
 
     showToast({
       type: 'success',
@@ -1874,7 +1942,9 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     };
 
     setLoans((prev) => [newRecord, ...prev]);
-    upsertLoanInFirestore(newRecord).catch(console.error);
+    upsertLoanInFirestore(newRecord).catch((err) =>
+      handleFirestoreError(err, 'Simpan Peminjaman Alat')
+    );
 
     showToast({
       type: 'success',
@@ -1921,7 +1991,9 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     };
 
     setLoans((prev) => prev.map((l) => (l.id === loanId ? updatedLoan : l)));
-    upsertLoanInFirestore(updatedLoan).catch(console.error);
+    upsertLoanInFirestore(updatedLoan).catch((err) =>
+      handleFirestoreError(err, 'Simpan Pengembalian Alat')
+    );
 
     if (isDamaged && damagedQty > 0) {
       const targetItem = items.find((i) => i.id === loan.itemId);
@@ -1945,7 +2017,9 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         };
 
         setTransactions((prev) => [newTransaction, ...prev]);
-        upsertTransactionInFirestore(newTransaction).catch(console.error);
+        upsertTransactionInFirestore(newTransaction).catch((err) =>
+          handleFirestoreError(err, 'Simpan Transaksi Kerusakan Alat')
+        );
 
         setItems((prev) =>
           prev.map((it) => {
@@ -1975,7 +2049,9 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
                   : it.calibrationStatus,
               lastUpdated: txDate,
             };
-            upsertItemInFirestore(updatedItem).catch(console.error);
+            upsertItemInFirestore(updatedItem).catch((err) =>
+              handleFirestoreError(err, 'Perbarui Stok Setelah Kerusakan')
+            );
             return updatedItem;
           })
         );
@@ -2038,7 +2114,9 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     }
 
     if (targetLoan) {
-      deleteLoanFromFirestore(targetLoan.code || targetLoan.id).catch(console.error);
+      deleteLoanFromFirestore(targetLoan.code || targetLoan.id).catch((err) =>
+        handleFirestoreError(err, 'Hapus Peminjaman Alat')
+      );
     }
 
     const itemLabel = targetLoan
@@ -2138,7 +2216,9 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     };
 
     setCalibrations((prev) => [newRecord, ...prev]);
-    upsertCalibrationInFirestore(newRecord).catch(console.error);
+    upsertCalibrationInFirestore(newRecord).catch((err) =>
+      handleFirestoreError(err, 'Simpan Data Kalibrasi')
+    );
 
     if (data.itemId) {
       updateItem(data.itemId, {
@@ -2200,7 +2280,9 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             status,
             updatedAt: nowStr,
           };
-          upsertCalibrationInFirestore(updated).catch(console.error);
+          upsertCalibrationInFirestore(updated).catch((err) =>
+            handleFirestoreError(err, 'Perbarui Data Kalibrasi')
+          );
           return updated;
         }
         return c;
@@ -2263,7 +2345,9 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             status,
             updatedAt: nowStr,
           };
-          upsertCalibrationInFirestore(updated).catch(console.error);
+          upsertCalibrationInFirestore(updated).catch((err) =>
+            handleFirestoreError(err, 'Simpan Uji Kalibrasi')
+          );
           return updated;
         }
         return c;
@@ -2304,7 +2388,9 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
     const existing = calibrations.find((c) => c.id === id);
     setCalibrations((prev) => prev.filter((c) => c.id !== id));
-    deleteCalibrationFromFirestore(id).catch(console.error);
+    deleteCalibrationFromFirestore(id).catch((err) =>
+      handleFirestoreError(err, 'Hapus Data Kalibrasi')
+    );
 
     showToast({
       type: 'info',
@@ -2341,7 +2427,9 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     }
 
     setAccounts((prev) => prev.filter((a) => a.id !== id));
-    deleteUserFromFirestore(target.id).catch(console.error);
+    deleteUserFromFirestore(target.id).catch((err) =>
+      handleFirestoreError(err, 'Hapus Akun Pengguna')
+    );
 
     return {
       success: true,
@@ -2375,7 +2463,9 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           if (currentUser?.id === id) {
             setCurrentUser(updated);
           }
-          upsertUserInFirestore(updated).catch(console.error);
+          upsertUserInFirestore(updated).catch((err) =>
+            handleFirestoreError(err, 'Reset Kata Sandi Pengguna')
+          );
           return updated;
         }
         return acc;
@@ -2480,7 +2570,9 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           if (currentUser?.email.toLowerCase().trim() === cleanEmail) {
             setCurrentUser(updated);
           }
-          upsertUserInFirestore(updated).catch(console.error);
+          upsertUserInFirestore(updated).catch((err) =>
+            handleFirestoreError(err, 'Ganti Kata Sandi')
+          );
           return updated;
         }
         return acc;
@@ -2543,7 +2635,9 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     };
 
     setItems((prev) => [newItem, ...prev]);
-    upsertItemInFirestore(newItem).catch(console.error);
+    upsertItemInFirestore(newItem).catch((err) =>
+      handleFirestoreError(err, 'Tambah Barang Inventaris')
+    );
   };
 
   // Update Item
@@ -2562,7 +2656,9 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             (updates.distribution.SMP_TERPADU || 0);
         }
 
-        upsertItemInFirestore(updated).catch(console.error);
+        upsertItemInFirestore(updated).catch((err) =>
+          handleFirestoreError(err, 'Perbarui Barang Inventaris')
+        );
         return updated;
       })
     );
@@ -2580,7 +2676,9 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     }
 
     if (targetItem) {
-      deleteItemFromFirestore(targetItem.code || targetItem.id).catch(console.error);
+      deleteItemFromFirestore(targetItem.code || targetItem.id).catch((err) =>
+        handleFirestoreError(err, 'Hapus Barang Inventaris')
+      );
     }
   };
 
@@ -2606,7 +2704,9 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     } catch {}
 
     deletedItems.forEach((it) => {
-      deleteItemFromFirestore(it.code || it.id).catch(console.error);
+      deleteItemFromFirestore(it.code || it.id).catch((err) =>
+        handleFirestoreError(err, 'Hapus Massal Inventaris')
+      );
     });
 
     const successMsg = `Berhasil menghapus ${deletedCount} barang dari inventaris secara massal.`;
@@ -2657,7 +2757,9 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         distribution: newDist,
         lastUpdated: todayStr,
       };
-      upsertItemInFirestore(assignedItem).catch(console.error);
+      upsertItemInFirestore(assignedItem).catch((err) =>
+        handleFirestoreError(err, 'Penugasan Lab Massal')
+      );
       return assignedItem;
     });
 
@@ -2684,7 +2786,9 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       prev.map((item) => {
         if (item.id === id) {
           const updated = { ...item, minStockAlert: Math.max(0, newThreshold) };
-          upsertItemInFirestore(updated).catch(console.error);
+          upsertItemInFirestore(updated).catch((err) =>
+            handleFirestoreError(err, 'Perbarui Batas Minimum Stok')
+          );
           return updated;
         }
         return item;
@@ -2788,12 +2892,16 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           currentTotalStock: totalDist,
           lastUpdated: tx.date,
         };
-        upsertItemInFirestore(updated).catch(console.error);
+        upsertItemInFirestore(updated).catch((err) =>
+          handleFirestoreError(err, 'Perbarui Stok Transaksi')
+        );
         return updated;
       })
     );
 
-    upsertTransactionInFirestore(newTransaction).catch(console.error);
+    upsertTransactionInFirestore(newTransaction).catch((err) =>
+      handleFirestoreError(err, 'Simpan Transaksi Stok')
+    );
     setTransactions((prev) => [newTransaction, ...prev]);
 
     const labName = LAB_DEFINITIONS[tx.targetLab]?.shortName || tx.targetLab;
@@ -2887,12 +2995,16 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           currentTotalStock: totalDist,
           lastUpdated: today,
         };
-        upsertItemInFirestore(updated).catch(console.error);
+        upsertItemInFirestore(updated).catch((err) =>
+          handleFirestoreError(err, 'Perbarui Stok Transfer')
+        );
         return updated;
       })
     );
 
-    upsertTransactionInFirestore(newTx).catch(console.error);
+    upsertTransactionInFirestore(newTx).catch((err) =>
+      handleFirestoreError(err, 'Simpan Transaksi Transfer')
+    );
     setTransactions((prev) => [newTx, ...prev]);
 
     const successMsg = `Berhasil transfer ${quantity} ${item.unit} "${item.name}" dari ${LAB_DEFINITIONS[fromLab]?.shortName} ke ${LAB_DEFINITIONS[toLab]?.shortName}.`;
@@ -3223,9 +3335,9 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setTransactions(newTransactions);
 
     if (updatedItems.length > 0) {
-      batchUpsertItemsInFirestore(updatedItems).catch((err) => {
-        console.error('[Firestore] Gagal batch upload hasil import Excel:', err);
-      });
+      batchUpsertItemsInFirestore(updatedItems).catch((err) =>
+        handleFirestoreError(err, 'Batch Upload Import Excel')
+      );
     }
 
     return execResult;
