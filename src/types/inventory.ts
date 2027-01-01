@@ -294,18 +294,21 @@ export const DEFAULT_KOP_CONFIG: KopBeritaAcaraConfig = {
     'Gedung B Unit Laboratorium IPA Terpadu SMP dan SMA IT Ar-Rahmah Cendekia, Jl. Raya Merdeka No.338, RT.003/RW.002, Cimone Jaya, Kec. Karawaci, Kota Tangerang, Banten 15114',
   kotaPenetapan: 'Kota Tangerang',
   tanggalPenetapan: '', // Kosong = otomatis tanggal sistem saat ini
-  pjTitle: 'Penanggung Jawab Laboratorium',
+  // Slot 1 (Kiri): Kepala Laboratorium IPA Terpadu
+  pjTitle: 'Kepala Laboratorium IPA Terpadu',
   pjInstansi: 'SMP dan SMA IT Ar-Rahmah Cendekia',
-  pjNama: 'Oktaviawan Arif Sudarsono, M. Pd., Gr.',
-  pjNip: 'NIPY. 2026.ARC.0412',
-  kepalaLabTitle: 'Kepala Laboratorium IPA Terpadu',
-  kepalaLabInstansi: 'SMP dan SMA IT Ar-Rahmah Cendekia',
-  kepalaLabNama: 'Ilham Nurkholis Majid, S. Pd., Gr.',
-  kepalaLabNip: 'NIPY. 2026.ARC.0101',
-  kepalaSekolahTitle: 'Mengetahui, Kepala Sekolah SMA IT Ar-Rahmah',
+  pjNama: 'Ilham Nurkholis Majid, S. Pd., Gr.',
+  pjNip: '2025.14.02.03',
+  // Slot 2 (Tengah): Mengetahui, Kepala Sekolah SMP IT
+  kepalaLabTitle: 'Mengetahui, Kepala Sekolah SMP IT',
+  kepalaLabInstansi: 'SMP IT Ar-Rahmah',
+  kepalaLabNama: 'Putranto Bayu Aji, S. Pd. I., M. Ed.', // <-- Ganti dengan nama asli
+  kepalaLabNip: 'NIP: 2025.04.04.41 ', // <-- Ganti dengan NIPY asli
+  // Slot 3 (Kanan): Mengetahui, Kepala Sekolah SMA IT
+  kepalaSekolahTitle: 'Mengetahui, Kepala Sekolah SMA IT',
   kepalaSekolahInstansi: 'SMA IT Ar-Rahmah Cendekia',
-  kepalaSekolahNama: 'Narendra Ichiputra Hariyanto, M. Pd.',
-  kepalaSekolahNip: 'NIPY. 2026.ARC.0002',
+  kepalaSekolahNama: 'Narendra Ichiputra Hariyanto, S. Si., S. Pd.,M. Biomed.',
+  kepalaSekolahNip: 'NIP: 0925.0214.01',
 };
 
 
