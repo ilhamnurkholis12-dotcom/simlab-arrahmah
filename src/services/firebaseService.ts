@@ -1,4 +1,11 @@
 import {
+  signInWithEmailAndPassword,
+  signOut,
+  onAuthStateChanged,
+  User as FirebaseUser,
+} from 'firebase/auth';
+import { db, auth } from './firebaseConfig';
+import {
   collection,
   doc,
   setDoc,
@@ -7,7 +14,6 @@ import {
   writeBatch,
   Unsubscribe,
 } from 'firebase/firestore';
-import { db } from './firebaseConfig';
 import {
   InventoryItem,
   StockTransaction,
@@ -173,4 +179,22 @@ export const upsertCalibrationInFirestore = async (cal: CalibrationRecord): Prom
 
 export const deleteCalibrationFromFirestore = async (calId: string): Promise<void> => {
   await deleteDoc(doc(db, COLLECTIONS.CALIBRATIONS, String(calId)));
+};
+
+// ============================================================================
+// 9. FIREBASE AUTHENTICATION
+// ============================================================================
+export const firebaseSignIn = async (email: string, password: string): Promise<FirebaseUser> => {
+  const credential = await signInWithEmailAndPassword(auth, email.trim(), password);
+  return credential.user;
+};
+
+export const firebaseSignOut = async (): Promise<void> => {
+  await signOut(auth);
+};
+
+export const subscribeAuthState = (
+  callback: (user: FirebaseUser | null) => void
+): Unsubscribe => {
+  return onAuthStateChanged(auth, callback);
 };

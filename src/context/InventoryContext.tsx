@@ -49,6 +49,9 @@ import {
   INITIAL_CALIBRATIONS,
 } from '../data/initialInventory';
 import {
+  firebaseSignIn,
+  firebaseSignOut,
+  subscribeAuthState,
   COLLECTIONS,
   subscribeCollection,
   upsertItemInFirestore,
@@ -1692,37 +1695,81 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   };
 
   const loginAsync = async (
-    email: string,
-    password?: string
-  ): Promise<{ success: boolean; message: string }> => {
-    const cleanEmail = email.toLowerCase().trim();
+  email: string,
+  password?: string
+): Promise<{ success: boolean; message: string }> => {
+  const cleanEmail = email.toLowerCase().trim();
+  if (!password || !password.trim()) {
+    return { success: false, message: 'Kata sandi wajib diisi.' };
+  }
+
+  try {
+    await firebaseSignIn(cleanEmail, password);
+
     const found = accounts.find(
       (acc) => acc.email.toLowerCase().trim() === cleanEmail
     );
+
     if (found) {
       if (found.status === 'nonaktif') {
+        await firebaseSignOut();
         return { success: false, message: 'Akun ini dinonaktifkan oleh Administrator.' };
       }
-      const expected = found.password || 'labarcss2026';
-      if (password === expected) {
-        setCurrentUser(found);
-        return { success: true, message: 'Login berhasil.' };
-      }
-      return { success: false, message: 'Kata sandi tidak sesuai.' };
+      setCurrentUser(found);
+    } else {
+      // Fallback jika akun terdaftar di Firebase Auth tapi belum ada di array lokal
+      const isHead =
+        cleanEmail === AUTHORIZED_HEAD_OF_LAB_EMAIL.toLowerCase().trim();
+      setCurrentUser({
+        id: `auth-${Date.now()}`,
+        name: cleanEmail.split('@')[0],
+        email: cleanEmail,
+        role: isHead ? 'KEPALA_LAB' : 'LABORAN',
+        roleTitle: isHead ? 'Kepala Laboratorium IPA Terpadu' : 'Staf Laboratorium',
+        assignedLab: isHead ? 'ALL' : 'FISIKA',
+        schoolIdNumber: '-',
+        nip: '-',
+        status: 'aktif',
+        avatarInitials: cleanEmail.slice(0, 2).toUpperCase(),
+        createdAt: new Date().toISOString().split('T')[0],
+      });
     }
-    return { success: false, message: 'Email atau kata sandi tidak cocok.' };
-  };
 
-  const logout = () => {
-    setCurrentUser(null);
-  };
-
-  const switchUserRole = (accountId: string) => {
-    const target = accounts.find((a) => a.id === accountId);
-    if (target) {
-      setCurrentUser(target);
+    return { success: true, message: 'Login berhasil.' };
+  } catch (err: any) {
+    console.error('[Firebase Auth Error]', err);
+    const code = err?.code || '';
+    if (
+      code === 'auth/invalid-credential' ||
+      code === 'auth/wrong-password' ||
+      code === 'auth/user-not-found'
+    ) {
+      return { success: false, message: 'Email atau kata sandi tidak sesuai.' };
     }
-  };
+    if (code === 'auth/too-many-requests') {
+      return {
+        success: false,
+        message: 'Terlalu banyak percobaan login gagal. Coba lagi beberapa saat.',
+      };
+    }
+    return {
+      success: false,
+      message: err?.message || 'Gagal melakukan autentikasi ke server Firebase.',
+    };
+  }
+};
+
+const logout = () => {
+  firebaseSignOut().catch(console.error);
+  setCurrentUser(null);
+};
+
+const switchUserRole = (accountId: string) => {
+  const target = accounts.find((a) => a.id === accountId);
+  if (target) {
+    setCurrentUser(target);
+  }
+};
 
   // --------------------------------------------------------------------------
   // USER ACCOUNT MANAGEMENT (KHUSUS: Ilham.nurkholis114@guru.sma.belajar.id)

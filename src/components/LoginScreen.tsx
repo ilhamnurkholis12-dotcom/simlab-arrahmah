@@ -82,32 +82,22 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
           (a.nip && a.nip.replace(/\D/g, '') === cleanInput.replace(/\D/g, ''))
       );
 
-      const targetEmail = matched ? matched.email : identifier;
+      const targetEmail = matched ? matched.email : identifier.trim();
 
-      // 1. Cek autentikasi lokal
-      let ok = login(targetEmail, password);
-
-      // 2. Jika tidak ditemukan lokal, verifikasi langsung ke Firebase Firestore secara real-time
-      if (!ok && loginAsync) {
-        const remoteAuth = await loginAsync(targetEmail, password);
-        ok = remoteAuth.success;
-        if (!ok && remoteAuth.message) {
-          setErrorMsg(remoteAuth.message);
-        }
-      }
-
+      // Verifikasi langsung ke Firebase Authentication
+      const remoteAuth = await loginAsync(targetEmail, password);
       setIsLoading(false);
 
-      if (ok) {
+      if (remoteAuth.success) {
         if (onLoginSuccess) {
           onLoginSuccess();
         }
       } else {
-        setErrorMsg((prev) => prev || 'Email / NIP atau kata sandi tidak cocok.');
+        setErrorMsg(remoteAuth.message || 'Email / NIP atau kata sandi tidak cocok.');
       }
     } catch {
       setIsLoading(false);
-      setErrorMsg('Terjadi kendala saat memeriksa kredensial ke database.');
+      setErrorMsg('Terjadi kendala saat memeriksa kredensial ke Firebase.');
     }
   };
 
