@@ -76,7 +76,7 @@ import {
 
 export const AUTHORIZED_HEAD_OF_LAB_EMAIL = 'Ilham.nurkholis114@guru.sma.belajar.id';
 
-// Helper pengganti dari googleAppsScriptService
+// Helper validasi & normalisasi data siswa
 const isValidNisn = (nisn?: string | null): boolean => {
   if (!nisn) return false;
   const cleaned = String(nisn).trim();
@@ -95,24 +95,6 @@ const normalizeGender = (gender?: string | null): 'L' | 'P' => {
   }
   return 'L';
 };
-
-// Stub tipe status agar komponen UI (seperti TopBar) tidak error
-export interface GasSyncStatus {
-  isConnected: boolean;
-  isSyncing: boolean;
-  lastSyncTime: string | null;
-  errorMessage: string | null;
-  stats: {
-    stokAlat: number;
-    bahanKimia: number;
-    peminjaman: number;
-    slideshow: number;
-    jurnalPraktikum: number;
-    dataSiswa: number;
-    erapot: number;
-    pengguna: number;
-  };
-}
 
 interface InventoryContextType {
   // Toast Notification System (Non-intrusive User Feedback & ACL)
@@ -297,10 +279,6 @@ interface InventoryContextType {
   ) => { success: boolean; message: string; count: number; classesCount: number };
   isAdmin: boolean;
   isGuru: boolean;
-
-  // Status Sinkronisasi Cloud Firestore (Stub kompatibilitas TopBar)
-  gasSyncStatus: GasSyncStatus;
-  syncWithGoogleSheets: (isSilent?: boolean, forceRefresh?: boolean) => Promise<void>;
   loginAsync: (email: string, password?: string) => Promise<{ success: boolean; message: string }>;
 }
 
@@ -689,36 +667,6 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY_LAB_ACTIVITIES, JSON.stringify(labActivities));
   }, [labActivities]);
-
-  // Status Cloud Firestore (stub pengganti gasSyncStatus agar TopBar tidak error)
-  const [gasSyncStatus] = useState<GasSyncStatus>({
-    isConnected: true,
-    isSyncing: false,
-    lastSyncTime: new Date().toLocaleTimeString('id-ID', {
-      hour: '2-digit',
-      minute: '2-digit',
-    }),
-    errorMessage: null,
-    stats: {
-      stokAlat: 0,
-      bahanKimia: 0,
-      peminjaman: 0,
-      slideshow: 0,
-      jurnalPraktikum: 0,
-      dataSiswa: 0,
-      erapot: 0,
-      pengguna: 0,
-    },
-  });
-
-  const syncWithGoogleSheets = useCallback(async () => {
-    showToast({
-      type: 'success',
-      title: 'Cloud Firestore Aktif',
-      message: 'Data disinkronkan otomatis secara real-time via Firebase.',
-      duration: 3000,
-    });
-  }, [showToast]);
 
   // Real-time listener Cloud Firestore (Otomatis sinkron di semua perangkat)
   useEffect(() => {
@@ -3364,8 +3312,6 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         deleteCalibrationRecord,
         performCalibrationTest,
         updateCurrentUserPhoto,
-        gasSyncStatus,
-        syncWithGoogleSheets,
         loginAsync,
       }}
     >

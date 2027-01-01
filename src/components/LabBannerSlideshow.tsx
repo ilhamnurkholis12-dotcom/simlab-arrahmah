@@ -1,11 +1,10 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useInventory } from '../context/InventoryContext';
 import {
   DEFAULT_LAB_BANNERS,
   LabBannerItem,
   normalizeMediaUrl,
   getFallbackBannerImage,
-  FALLBACK_LAB_IMAGES,
 } from '../data/labBanners';
 import {
   ChevronLeft,
@@ -24,9 +23,7 @@ import {
   RotateCcw,
   X,
   Check,
-  ExternalLink,
   AlertTriangle,
-  Info,
   ShieldCheck,
 } from 'lucide-react';
 
@@ -55,7 +52,7 @@ export const LabBannerSlideshow: React.FC = () => {
     return () => clearInterval(timer);
   }, [isPlaying, slides.length, currentIndex]);
 
-  // Persist slides to context and Google Sheets when modified (automatically normalized)
+  // Persist slides to context and Firebase Firestore when modified (automatically normalized)
   const handleSaveSlides = (updated: LabBannerItem[]) => {
     if (!isAdmin) {
       showToast({
@@ -137,7 +134,6 @@ export const LabBannerSlideshow: React.FC = () => {
         onMouseEnter={() => setIsPlaying(false)}
         onMouseLeave={() => setIsPlaying(true)}
       >
-        {/* Render Image or Video with the exact required Tailwind CSS class */}
         {currentSlide.type === 'video' ? (
           <video
             key={`${currentSlide.id}-${currentSlide.url}`}
@@ -156,7 +152,6 @@ export const LabBannerSlideshow: React.FC = () => {
               const target = e.currentTarget;
               if (!target.dataset.failed) {
                 target.dataset.failed = 'true';
-                // Fallback to sample video if custom video link fails
                 target.src =
                   'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4';
               }
@@ -169,7 +164,6 @@ export const LabBannerSlideshow: React.FC = () => {
             alt={currentSlide.title}
             className="w-full h-64 md:h-80 object-cover rounded-2xl transition-opacity duration-500"
             onError={(e) => {
-              // Robust Fallback Handler: Menampilkan gambar laboratorium sains modern jika link pengguna gagal/error
               const target = e.currentTarget;
               const fallbackUrl = getFallbackBannerImage(currentSlide);
               if (target.src !== fallbackUrl) {
@@ -179,12 +173,10 @@ export const LabBannerSlideshow: React.FC = () => {
           />
         )}
 
-        {/* Cinematic Gradient Overlays to keep text and controls high-contrast & legible */}
         <div className="absolute inset-0 bg-gradient-to-t from-slate-950/95 via-slate-950/40 to-slate-950/20 rounded-2xl pointer-events-none" />
 
         {/* Top Badges Strip */}
         <div className="absolute top-3 sm:top-4 left-3 sm:left-4 right-3 sm:right-4 flex items-center justify-between gap-2 pointer-events-auto">
-          {/* Location Badge */}
           <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-900/80 backdrop-blur-md text-teal-300 border border-teal-500/30 text-[10.5px] font-bold shadow-xs">
               <MapPin className="w-3.5 h-3.5 text-teal-400 shrink-0" />
@@ -197,7 +189,6 @@ export const LabBannerSlideshow: React.FC = () => {
             </span>
           </div>
 
-          {/* Media Type & Autoplay Indicator */}
           <div className="flex items-center gap-1.5">
             {currentSlide.type === 'video' && (
               <button
@@ -239,7 +230,6 @@ export const LabBannerSlideshow: React.FC = () => {
           </div>
         </div>
 
-        {/* Previous Button */}
         <button
           onClick={handlePrev}
           className="absolute left-2.5 sm:left-3 top-1/2 -translate-y-1/2 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-slate-900/70 hover:bg-slate-900/90 text-white backdrop-blur-md border border-white/20 flex items-center justify-center transition-all opacity-85 hover:opacity-100 hover:scale-105 shadow-md"
@@ -249,7 +239,6 @@ export const LabBannerSlideshow: React.FC = () => {
           <ChevronLeft className="w-5 h-5" />
         </button>
 
-        {/* Next Button */}
         <button
           onClick={handleNext}
           className="absolute right-2.5 sm:right-3 top-1/2 -translate-y-1/2 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-slate-900/70 hover:bg-slate-900/90 text-white backdrop-blur-md border border-white/20 flex items-center justify-center transition-all opacity-85 hover:opacity-100 hover:scale-105 shadow-md"
@@ -259,7 +248,6 @@ export const LabBannerSlideshow: React.FC = () => {
           <ChevronRight className="w-5 h-5" />
         </button>
 
-        {/* Bottom Information & Caption Area */}
         <div className="absolute bottom-3 sm:bottom-4 left-3 sm:left-5 right-3 sm:right-5 flex flex-col sm:flex-row sm:items-end justify-between gap-3 pointer-events-auto">
           <div className="max-w-2xl space-y-1 text-white">
             <div className="flex items-center gap-2">
@@ -279,7 +267,6 @@ export const LabBannerSlideshow: React.FC = () => {
             </p>
           </div>
 
-          {/* Dots Indicator & Counter */}
           <div className="flex items-center gap-2 sm:self-end shrink-0">
             <span className="text-[10.5px] font-mono font-bold text-white/90 bg-slate-900/80 backdrop-blur-md px-2 py-0.5 rounded-md border border-white/20">
               {String(currentIndex + 1).padStart(2, '0')} / {String(slides.length).padStart(2, '0')}
@@ -308,7 +295,6 @@ export const LabBannerSlideshow: React.FC = () => {
       {isEditorOpen && isAdmin && (
         <div className="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] shadow-2xl border border-slate-100 flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-            {/* Modal Header */}
             <div className="p-5 sm:p-6 pb-4 border-b border-slate-100 flex items-center justify-between">
               <div>
                 <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
@@ -331,10 +317,8 @@ export const LabBannerSlideshow: React.FC = () => {
               </button>
             </div>
 
-            {/* Modal Body: Slides List & Edit Form */}
             <div className="p-5 sm:p-6 overflow-y-auto space-y-5 text-xs flex-1">
               {editingSlide ? (
-                /* Edit Slide Form */
                 <div className="bg-slate-50 border border-slate-200/90 rounded-2xl p-4 sm:p-5 space-y-4">
                   <div className="flex items-center justify-between pb-2 border-b border-slate-200/70">
                     <span className="font-bold text-slate-800 text-sm">
@@ -416,7 +400,6 @@ export const LabBannerSlideshow: React.FC = () => {
                       className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl font-mono text-xs"
                     />
 
-                    {/* Google Drive Notice Box */}
                     <div className="mt-1.5 p-2.5 rounded-xl bg-teal-50/80 border border-teal-200/80 text-[11px] text-teal-950 space-y-1">
                       <p className="font-bold flex items-center gap-1.5 text-teal-900">
                         <Sparkles className="w-3.5 h-3.5 text-teal-600 shrink-0" />
@@ -440,7 +423,6 @@ export const LabBannerSlideshow: React.FC = () => {
                     </div>
                   </div>
 
-                  {/* Pratinjau Gambar Langsung (Live Preview Box) */}
                   {editingSlide.url && editingSlide.type === 'image' && (
                     <div className="space-y-1.5 pt-1">
                       <span className="font-semibold text-slate-700 block">
@@ -564,7 +546,6 @@ export const LabBannerSlideshow: React.FC = () => {
                     </div>
                   )}
 
-                  {/* Save button for current editing slide */}
                   <div className="flex justify-end gap-2 pt-2">
                     <button
                       type="button"
@@ -623,7 +604,6 @@ export const LabBannerSlideshow: React.FC = () => {
                   </div>
                 </div>
               ) : (
-                /* Slides List */
                 <div className="space-y-3">
                   <div className="flex items-center justify-between pb-1">
                     <span className="font-bold text-slate-800">
@@ -737,7 +717,6 @@ export const LabBannerSlideshow: React.FC = () => {
               )}
             </div>
 
-            {/* Modal Footer */}
             <div className="p-4 sm:p-5 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-2">
               <button
                 type="button"

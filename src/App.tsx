@@ -148,7 +148,6 @@ const MainAppContent: React.FC = () => {
   const [isQRScannerOpen, setIsQRScannerOpen] = useState(false);
   const [isItemDetailModalOpen, setIsItemDetailModalOpen] = useState(false);
   const [isExcelImportOpen, setIsExcelImportOpen] = useState(false);
-  const [isGoogleSheetsSyncOpen, setIsGoogleSheetsSyncOpen] = useState(false);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [isResetDefaultConfirmOpen, setIsResetDefaultConfirmOpen] = useState(false);
   // Global Search Bar state (Universal Real-Time Search in Header)
@@ -376,7 +375,6 @@ const MainAppContent: React.FC = () => {
         onCloseMobile={() => setIsMobileSidebarOpen(false)}
         onOpenLowStockModal={() => setIsLowStockModalOpen(true)}
         onOpenProfileModal={() => setIsProfileModalOpen(true)}
-        onOpenGoogleSheetsSync={() => setIsGoogleSheetsSyncOpen(true)}
         isCollapsed={isSidebarCollapsed}
         onToggleCollapse={handleToggleSidebarCollapse}
       />
@@ -399,7 +397,6 @@ const MainAppContent: React.FC = () => {
           setIsSearchOpen={setIsSearchOpen}
           searchInputRef={searchInputRef}
           onSelectSearchResult={handleSelectSearchResult}
-          onOpenGoogleSheetsSync={() => setIsGoogleSheetsSyncOpen(true)}
         />
 
         {/* Scrollable Content Viewport */}
@@ -872,7 +869,6 @@ const MainAppContent: React.FC = () => {
           {activeTab === 'settings' && (
             <SettingsPanel
               onNavigateToDashboard={() => setActiveTab('dashboard')}
-              onOpenGoogleSheetsSync={() => setIsGoogleSheetsSyncOpen(true)}
             />
           )}
 
@@ -991,7 +987,6 @@ const MainAppContent: React.FC = () => {
         onClose={() => setIsExcelImportOpen(false)}
         onSuccessNavigate={(tab) => setActiveTab(tab)}
       />
-
 
       <UserProfileModal
         isOpen={isProfileModalOpen}

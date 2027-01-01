@@ -40,7 +40,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   labImageUrl = DEFAULT_LAB_IMAGE,
   logoImageUrl = DEFAULT_LOGO_IMAGE,
 }) => {
-  const { login, loginAsync, settings, accounts, gasSyncStatus } = useInventory();
+  const { login, loginAsync, settings, accounts } = useInventory();
   const activeAccounts = accounts && accounts.length > 0 ? accounts : INITIAL_ACCOUNTS;
 
   // Background image state with graceful fallback
@@ -87,7 +87,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
       // 1. Cek autentikasi lokal
       let ok = login(targetEmail, password);
 
-      // 2. Jika tidak ditemukan lokal, verifikasi langsung ke Google Sheets (Pengguna) secara real-time
+      // 2. Jika tidak ditemukan lokal, verifikasi langsung ke Firebase Firestore secara real-time
       if (!ok && loginAsync) {
         const remoteAuth = await loginAsync(targetEmail, password);
         ok = remoteAuth.success;
@@ -115,13 +115,10 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
     <div className="relative min-h-screen w-full overflow-hidden flex flex-col justify-between selection:bg-emerald-500 selection:text-white bg-slate-950 font-sans">
       {/* =========================================================================
           1. SPLIT GRADIENT BACKGROUND (GEDUNG SEKOLAH KIRI | INTERIOR LAB KANAN)
-          ========================================================================= */}
-      {/* =========================================================================
-          1. SPLIT GRADIENT BACKGROUND (GEDUNG SEKOLAH KIRI | INTERIOR LAB KANAN)
           Seamless Cross-Fade Blend via CSS Mask Gradient (~30% overlap blend zone)
           ========================================================================= */}
       <div className="absolute inset-0 z-0 pointer-events-none overflow-hidden select-none">
-        {/* Sisi Kiri: Foto Gedung Sekolah (Split Layout 50% Kiri, Skala & Framing Asli object-cover center) */}
+        {/* Sisi Kiri: Foto Gedung Sekolah */}
         <div className="absolute inset-y-0 left-0 w-1/2 h-full overflow-hidden">
           <img
             src={buildingSrc}
@@ -136,7 +133,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
           />
         </div>
 
-        {/* Sisi Kanan: Foto Interior Laboratorium IPA (Split Layout 50% Kanan, Skala & Framing Asli object-cover center) */}
+        {/* Sisi Kanan: Foto Interior Laboratorium IPA */}
         <div className="absolute inset-y-0 right-0 w-1/2 h-full overflow-hidden">
           <img
             src={labSrc}
@@ -151,7 +148,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
           />
         </div>
 
-        {/* Lapisan Linear Gradient Horizontal Lembut di atas Sambungan Pertengahan (50% Lebar Layar) */}
+        {/* Lapisan Linear Gradient Horizontal Lembut di atas Sambungan Pertengahan */}
         <div
           className="absolute inset-0 pointer-events-none"
           style={{
@@ -159,7 +156,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
           }}
         />
 
-        {/* Soft Center Boundary Feathering (Menghilangkan garis batas tegas sambungan) */}
+        {/* Soft Center Boundary Feathering */}
         <div
           className="absolute inset-y-0 left-1/2 -translate-x-1/2 w-48 pointer-events-none"
           style={{
@@ -167,7 +164,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
           }}
         />
 
-        {/* Gradasi Transparan & Elegan Dark Overlay (terang, hidup, & kontras sempurna) */}
+        {/* Gradasi Transparan & Elegan Dark Overlay */}
         <div className="absolute inset-0 bg-slate-950/20 pointer-events-none" />
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(2,6,23,0.45)_0%,rgba(2,6,23,0.15)_50%,rgba(2,6,23,0.40)_100%)] pointer-events-none" />
         <div className="absolute inset-0 bg-gradient-to-b from-slate-950/35 via-transparent to-slate-950/45 pointer-events-none" />
@@ -184,7 +181,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
           }}
         />
 
-        {/* Glowing Radial Accent Orbs (Emerald & Cyan) */}
+        {/* Glowing Radial Accent Orbs */}
         <div className="absolute -top-32 -left-32 w-96 h-96 bg-emerald-500/15 rounded-full blur-3xl pointer-events-none" />
         <div className="absolute -bottom-32 -right-32 w-96 h-96 bg-cyan-500/15 rounded-full blur-3xl pointer-events-none" />
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[650px] h-[650px] bg-teal-500/10 rounded-full blur-[130px] pointer-events-none" />
@@ -202,7 +199,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
       </div>
 
       {/* =========================================================================
-          TOP BAR CONTROL (STATUS INDIKATOR RESMI & KEAMANAN SISTEM)
+          TOP BAR CONTROL
           ========================================================================= */}
       <header className="relative z-20 w-full px-4 sm:px-8 pt-5 pb-3 flex items-center justify-between">
         <div className="flex items-center gap-3">
@@ -219,7 +216,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
           </div>
         </div>
 
-        {/* Status Sistem Terenkripsi (Tombol bypass dan info akses dihapus total) */}
         <div className="flex items-center gap-2">
           <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-900/70 border border-emerald-500/30 text-emerald-300 text-xs backdrop-blur-md shadow-sm">
             <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
@@ -229,19 +225,15 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
       </header>
 
       {/* =========================================================================
-          2. FORM LOGIN (MODERN GLASSMORPHISM CARD - CENTER SCREEN)
+          2. FORM LOGIN
           ========================================================================= */}
       <main className="relative z-20 flex-1 flex items-center justify-center px-4 py-8 sm:py-12">
         <div className="w-full max-w-[440px] relative">
-          {/* Soft ambient glow halo around card */}
           <div className="absolute -inset-1.5 rounded-[32px] bg-gradient-to-r from-emerald-500/25 via-teal-500/20 to-cyan-500/25 blur-xl opacity-80 -z-10 pointer-events-none" />
 
-          {/* Glassmorphism Card */}
           <div className="relative rounded-3xl bg-slate-950/85 backdrop-blur-3xl border border-white/20 p-7 sm:p-9 shadow-[0_25px_70px_-10px_rgba(0,0,0,0.95)] ring-1 ring-emerald-400/30">
-            {/* Top Glowing Edge Highlight */}
             <div className="absolute top-0 left-12 right-12 h-[1px] bg-gradient-to-r from-transparent via-emerald-400/80 to-transparent" />
 
-            {/* Logo Resmi SIMLAB & Header Identitas */}
             <div className="text-center mb-7">
               <div className="relative inline-flex items-center justify-center mb-3.5">
                 <div className="w-20 h-20 rounded-2xl bg-gradient-to-tr from-emerald-600/30 via-slate-800/80 to-teal-500/30 border border-emerald-400/40 p-2.5 shadow-xl shadow-emerald-950/80 flex items-center justify-center backdrop-blur-sm group">
@@ -258,7 +250,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                     }}
                   />
                 </div>
-                {/* Micro badge icon */}
                 <div className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-emerald-500 text-slate-950 flex items-center justify-center shadow-md">
                   <Sparkles className="w-3.5 h-3.5" />
                 </div>
@@ -272,7 +263,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
               </p>
             </div>
 
-            {/* Alert Error Box */}
             {errorMsg && (
               <div className="mb-5 p-3.5 rounded-xl bg-red-950/70 border border-red-500/40 text-red-200 text-xs flex items-start gap-2.5 backdrop-blur-md animate-shake">
                 <X className="w-4 h-4 text-red-400 shrink-0 mt-0.5 cursor-pointer" onClick={() => setErrorMsg('')} />
@@ -280,9 +270,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
               </div>
             )}
 
-            {/* FORM LOGIN INPUT */}
             <form onSubmit={handleLogin} className="space-y-4">
-              {/* Kolom 1: Alamat Email / NIP / ID Petugas */}
               <div>
                 <label className="block text-xs font-semibold text-slate-300 mb-1.5">
                   Alamat Email / NIP Petugas
@@ -306,7 +294,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                 </div>
               </div>
 
-              {/* Kolom 2: Kata Sandi (Password) */}
               <div>
                 <div className="flex items-center justify-between mb-1.5">
                   <label className="block text-xs font-semibold text-slate-300">
@@ -349,7 +336,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                 </div>
               </div>
 
-              {/* Remember Me Checkbox */}
               <div className="flex items-center justify-between pt-1 text-xs">
                 <label className="flex items-center gap-2 text-slate-300 cursor-pointer select-none">
                   <input
@@ -364,7 +350,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                 <span className="text-[11px] text-slate-400">Ver. 2026.1</span>
               </div>
 
-              {/* Submit Button */}
               <div className="pt-2">
                 <button
                   type="submit"
@@ -386,7 +371,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
               </div>
             </form>
 
-            {/* Security Indicator Footer within card */}
             <div className="mt-6 pt-4 border-t border-slate-800/80 flex items-center justify-center gap-2 text-[11px] text-slate-400">
               <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
               <span>Sesi Terenkripsi &amp; Otorisasi Multi-Level (RBAC)</span>
@@ -396,7 +380,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
       </main>
 
       {/* =========================================================================
-          FOOTER INFORMASI & KREDIT
+          FOOTER
           ========================================================================= */}
       <footer className="relative z-20 w-full px-4 sm:px-8 py-4 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-400 border-t border-slate-800/40 bg-slate-950/60 backdrop-blur-md">
         <div className="flex items-center gap-2 mb-2 sm:mb-0">
@@ -412,4 +396,3 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
     </div>
   );
 };
-

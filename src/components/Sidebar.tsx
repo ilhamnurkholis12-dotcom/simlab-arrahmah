@@ -12,15 +12,11 @@ import {
   LogOut,
   X,
   ShieldCheck,
-  AlertTriangle,
   PackageCheck,
   Camera,
   Pencil,
-  ChevronLeft,
   ChevronRight,
-  Menu,
   PanelLeftClose,
-  PanelLeftOpen,
   BookOpenCheck,
   Gauge,
 } from 'lucide-react';
@@ -32,7 +28,6 @@ interface SidebarProps {
   onCloseMobile: () => void;
   onOpenLowStockModal: () => void;
   onOpenProfileModal?: () => void;
-  onOpenGoogleSheetsSync?: () => void;
   isCollapsed?: boolean;
   onToggleCollapse?: () => void;
 }
@@ -42,13 +37,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
   setActiveTab,
   isOpenMobile,
   onCloseMobile,
-  onOpenLowStockModal,
   onOpenProfileModal,
-  onOpenGoogleSheetsSync,
   isCollapsed = false,
   onToggleCollapse,
 }) => {
-  const { currentUser, logout, settings, lowStockItems, loans, isHeadOfLab, isAdmin, dueCalibrations, gasSyncStatus } = useInventory();
+  const { currentUser, logout, settings, lowStockItems, loans, isHeadOfLab, isAdmin, dueCalibrations } = useInventory();
   const [isEditLogoOpen, setIsEditLogoOpen] = useState(false);
 
   const isActualAdmin = Boolean(currentUser?.role === 'KEPALA_LAB' || isHeadOfLab || isAdmin);
@@ -158,7 +151,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
     >
       {/* Top Part: Brand / Logo */}
       <div className="flex flex-col">
-        {/* Header Branding Container */}
         <div
           className={`p-3.5 sm:p-4 border-b border-slate-800/80 flex items-center ${
             isCollapsed ? 'justify-center flex-col gap-2' : 'justify-between gap-2.5'
@@ -197,7 +189,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
               )}
             </div>
 
-            {/* Brand Title (Hidden when collapsed) */}
             {!isCollapsed && (
               <div className="flex flex-col min-w-0 transition-opacity duration-200">
                 <span className="text-sm font-extrabold text-white tracking-tight truncate leading-tight group-hover:text-teal-300 transition-colors">
@@ -230,7 +221,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
             )}
           </div>
 
-          {/* Desktop Toggle Button inside Sidebar */}
           {onToggleCollapse && (
             <button
               onClick={onToggleCollapse}
@@ -247,7 +237,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </button>
           )}
 
-          {/* Close button on mobile */}
           <button
             onClick={onCloseMobile}
             className="lg:hidden text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition-colors"
@@ -256,7 +245,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </button>
         </div>
 
-        {/* School Branding Pill */}
         {!isCollapsed ? (
           <div className="px-4 py-2 bg-slate-950/50 border-b border-slate-800/60 transition-all duration-200">
             <p className="text-[10.5px] font-medium text-slate-300 leading-tight">
@@ -276,7 +264,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </div>
         )}
 
-        {/* Navigation Menu List */}
         <div
           className={`py-3 space-y-1.5 overflow-y-auto max-h-[calc(100vh-270px)] ${
             isCollapsed ? 'px-2' : 'px-3'
@@ -316,7 +303,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       }`}
                     />
 
-                    {/* Dot Indicator on collapsed mode when badge exists */}
                     {isCollapsed && item.badge && (
                       <span
                         className={`absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full border border-slate-900 ${
@@ -341,7 +327,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   )}
                 </button>
 
-                {/* Floating Tooltip in Collapsed Mode */}
                 {isCollapsed && (
                   <div className="absolute left-full top-1/2 -translate-y-1/2 ml-3 px-3 py-1.5 bg-slate-900 text-white text-xs font-semibold rounded-xl shadow-2xl border border-slate-700/90 whitespace-nowrap z-50 pointer-events-none opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-150 flex items-center gap-2">
                     <span className="text-white">{item.label}</span>
@@ -368,50 +353,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
           isCollapsed ? 'p-2' : 'p-3'
         }`}
       >
-        {/* Quick Google Sheets Sync Button */}
-        {onOpenGoogleSheetsSync && (
-          <div className="relative group">
-            <button
-              type="button"
-              onClick={onOpenGoogleSheetsSync}
-              className={`w-full flex items-center rounded-xl text-xs font-semibold transition-all ${
-                isCollapsed
-                  ? 'justify-center p-2 bg-emerald-950/40 text-emerald-400 hover:bg-emerald-900/60 border border-emerald-800/40'
-                  : 'justify-between px-3 py-2 bg-emerald-950/40 hover:bg-emerald-900/60 text-emerald-300 border border-emerald-700/40 shadow-xs'
-              }`}
-              title={isCollapsed ? `Google Sheets Database: ${gasSyncStatus.isSyncing ? 'Menyinkronkan...' : gasSyncStatus.isConnected ? 'Terhubung (Online)' : 'Terputus'}` : undefined}
-            >
-              <div className={`flex items-center ${isCollapsed ? 'justify-center relative' : 'gap-2'}`}>
-                <div className="relative">
-                  <FileSpreadsheet className={`w-4 h-4 text-emerald-400 shrink-0 ${gasSyncStatus.isSyncing ? 'animate-spin' : ''}`} />
-                  <span
-                    className={`absolute -top-1 -right-1 w-1.5 h-1.5 rounded-full ${
-                      gasSyncStatus.isSyncing
-                        ? 'bg-amber-400 animate-ping'
-                        : gasSyncStatus.isConnected
-                        ? 'bg-emerald-400'
-                        : 'bg-rose-500'
-                    }`}
-                  />
-                </div>
-                {!isCollapsed && <span className="font-bold text-white">Google Sheets</span>}
-              </div>
-              {!isCollapsed && (
-                <span className="text-[9px] font-mono bg-emerald-500/20 text-emerald-300 px-1.5 py-0.5 rounded border border-emerald-500/30 font-bold uppercase">
-                  {gasSyncStatus.isSyncing ? 'Syncing...' : 'Online'}
-                </span>
-              )}
-            </button>
-
-            {isCollapsed && (
-              <div className="absolute left-full bottom-2 ml-3 px-3 py-1.5 bg-slate-900 text-emerald-300 text-xs font-semibold rounded-xl shadow-2xl border border-emerald-800/60 whitespace-nowrap z-50 pointer-events-none opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-150">
-                Sinkronisasi Google Sheets
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* User Card */}
         <div className="relative group">
           <div
             onClick={onOpenProfileModal}
@@ -450,7 +391,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
             )}
           </div>
 
-          {/* User Card Tooltip in Collapsed Mode */}
           {isCollapsed && (
             <div className="absolute left-full bottom-2 ml-3 p-2.5 bg-slate-900 text-white text-xs font-semibold rounded-xl shadow-2xl border border-slate-700/90 whitespace-nowrap z-50 pointer-events-none opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-150">
               <div className="font-bold text-white">{currentUser?.name || 'Petugas'}</div>
@@ -460,7 +400,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
           )}
         </div>
 
-        {/* Logout Button */}
         <div className="relative group">
           <button
             onClick={() => {
@@ -475,7 +414,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
             {!isCollapsed && <span>Keluar Sistem</span>}
           </button>
 
-          {/* Logout Tooltip in Collapsed Mode */}
           {isCollapsed && (
             <div className="absolute left-full bottom-2 ml-3 px-3 py-1.5 bg-slate-900 text-rose-300 text-xs font-semibold rounded-xl shadow-2xl border border-rose-900/60 whitespace-nowrap z-50 pointer-events-none opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-150">
               Keluar Sistem
@@ -488,27 +426,22 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   return (
     <>
-      {/* Desktop Fixed Sidebar */}
       <div className="hidden lg:block shrink-0 no-print">
         {sidebarContent}
       </div>
 
-      {/* Mobile Drawer Sidebar with Overlay */}
       {isOpenMobile && (
         <div className="lg:hidden fixed inset-0 z-50 flex no-print">
-          {/* Backdrop */}
           <div
             onClick={onCloseMobile}
             className="fixed inset-0 bg-slate-950/70 backdrop-blur-xs animate-in fade-in duration-200"
           />
-          {/* Sidebar Drawer */}
           <div className="relative z-10 animate-in slide-in-from-left duration-200">
             {sidebarContent}
           </div>
         </div>
       )}
 
-      {/* Modal Ubah Logo Sidebar */}
       <EditLogoModal
         isOpen={isEditLogoOpen}
         onClose={() => setIsEditLogoOpen(false)}

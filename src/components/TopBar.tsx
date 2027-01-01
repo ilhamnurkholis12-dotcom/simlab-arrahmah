@@ -18,7 +18,6 @@ import {
   SlidersHorizontal,
   Sparkles,
   Camera,
-  GraduationCap,
   X,
   Plus,
   ArrowDownLeft,
@@ -52,7 +51,6 @@ interface TopBarProps {
   setIsSearchOpen: (open: boolean) => void;
   searchInputRef: React.RefObject<HTMLInputElement | null>;
   onSelectSearchResult: (result: any) => void;
-  onOpenGoogleSheetsSync?: () => void;
 }
 
 export const TopBar: React.FC<TopBarProps> = ({
@@ -62,7 +60,6 @@ export const TopBar: React.FC<TopBarProps> = ({
   onOpenLowStockModal,
   onOpenQRScanner,
   onOpenProfileModal,
-  isSidebarCollapsed = false,
   onToggleSidebar,
   searchQuery,
   setSearchQuery,
@@ -70,7 +67,6 @@ export const TopBar: React.FC<TopBarProps> = ({
   setIsSearchOpen,
   searchInputRef,
   onSelectSearchResult,
-  onOpenGoogleSheetsSync,
 }) => {
   const {
     currentUser,
@@ -83,8 +79,6 @@ export const TopBar: React.FC<TopBarProps> = ({
     students,
     classes,
     isAdmin,
-    gasSyncStatus,
-    syncWithGoogleSheets,
   } = useInventory();
 
   const [showUserMenu, setShowUserMenu] = useState(false);
@@ -230,7 +224,6 @@ export const TopBar: React.FC<TopBarProps> = ({
 
     // 2. Menus index
     const menusResults = SEARCH_MENUS.filter((menu) => {
-      // Sembunyikan menu Pengaturan Sistem bagi akun non-admin (Laboran & Guru)
       if (!isAdmin && menu.route === 'settings') return false;
       if (!q) return true;
       return (
@@ -475,7 +468,6 @@ export const TopBar: React.FC<TopBarProps> = ({
       <header className="no-print relative h-16 sm:h-18 bg-[#0A192F] text-white border-b border-slate-800/90 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3 sm:gap-4 shrink-0 shadow-md z-40">
         {/* Left: Sidebar Toggle Button (Mobile & Desktop) & Title / Breadcrumb */}
         <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-          {/* Unified Sidebar Toggle Button */}
           <button
             onClick={() => {
               if (window.innerWidth >= 1024) {
@@ -508,7 +500,6 @@ export const TopBar: React.FC<TopBarProps> = ({
 
         {/* Center/Right: School Level Filter, UNIVERSAL REALTIME SEARCH, QR, Bell, Profile */}
         <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-          {/* Filter Cepat Jenjang Pendidikan (SMP / SMA / Terpadu) */}
           <div className="hidden md:flex items-center p-1 bg-slate-900/90 rounded-xl border border-slate-700/80 shadow-2xs">
             <button
               onClick={() => setSchoolLevelFilter('ALL')}
@@ -545,9 +536,6 @@ export const TopBar: React.FC<TopBarProps> = ({
             </button>
           </div>
 
-          {/* ============================================================== */}
-          {/* UNIVERSAL GLOBAL SEARCH BAR (Active Real-Time Search Input)   */}
-          {/* ============================================================== */}
           <div ref={searchContainerRef} className="relative">
             <div className="relative flex items-center w-48 sm:w-64 lg:w-80">
               <Search className="w-3.5 h-3.5 absolute left-3 text-teal-400 pointer-events-none" />
@@ -589,10 +577,8 @@ export const TopBar: React.FC<TopBarProps> = ({
               )}
             </div>
 
-            {/* FLOATING REAL-TIME SEARCH RESULTS DROPDOWN */}
             {isSearchOpen && (
               <div className="absolute right-0 sm:right-auto sm:left-0 mt-2 w-[92vw] max-w-[92vw] sm:w-[540px] lg:w-[680px] bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden z-50 animate-in fade-in zoom-in-95 duration-150 flex flex-col max-h-[75vh]">
-                {/* Category filter pills inside dropdown */}
                 <div className="px-3 py-2 bg-slate-50 border-b border-slate-200/80 flex items-center gap-1.5 overflow-x-auto no-scrollbar text-xs">
                   <button
                     type="button"
@@ -680,7 +666,6 @@ export const TopBar: React.FC<TopBarProps> = ({
                   </button>
                 </div>
 
-                {/* Results list */}
                 <div ref={listContainerRef} className="flex-1 overflow-y-auto p-2 sm:p-3 space-y-3">
                   {flattenedList.length === 0 ? (
                     <div className="py-10 text-center space-y-2">
@@ -797,7 +782,6 @@ export const TopBar: React.FC<TopBarProps> = ({
                   )}
                 </div>
 
-                {/* Footer instructions */}
                 <div className="px-3 py-2 bg-slate-50 border-t border-slate-200 flex items-center justify-between text-[10px] text-slate-500">
                   <div className="flex items-center gap-2">
                     <span>
@@ -830,187 +814,141 @@ export const TopBar: React.FC<TopBarProps> = ({
             )}
           </div>
 
-        {/* Google Sheets Real-Time Sync Button */}
-        {onOpenGoogleSheetsSync && (
           <button
-            type="button"
-            onClick={onOpenGoogleSheetsSync}
-            className={`min-h-[36px] px-2.5 sm:px-3 py-1.5 rounded-xl border transition-colors flex items-center gap-1.5 font-bold text-xs shadow-2xs cursor-pointer ${
-              gasSyncStatus.isSyncing
-                ? 'border-emerald-500 bg-emerald-500/25 text-emerald-200 animate-pulse'
-                : gasSyncStatus.isConnected
-                ? 'border-emerald-500/40 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300'
-                : 'border-rose-500/40 bg-rose-500/15 text-rose-300'
-            }`}
-            title={`Database Google Sheets: ${
-              gasSyncStatus.isSyncing
-                ? 'Sedang menyinkronkan data...'
-                : gasSyncStatus.isConnected
-                ? `Terhubung (${gasSyncStatus.lastSyncTime ? `Sinkron: ${gasSyncStatus.lastSyncTime}` : 'Online'})`
-                : 'Koneksi Terputus'
-            }`}
+            onClick={onOpenQRScanner}
+            className="min-h-[36px] px-2.5 sm:px-3 py-1.5 rounded-xl border border-teal-500/40 bg-teal-500/15 hover:bg-teal-500/25 text-teal-300 transition-colors flex items-center gap-1.5 font-bold text-xs shadow-2xs cursor-pointer"
+            title="Pindai QR Code Alat/Bahan"
           >
-            <div className="relative flex items-center justify-center">
-              <FileSpreadsheet className={`w-4 h-4 ${gasSyncStatus.isSyncing ? 'animate-spin text-emerald-300' : 'text-emerald-400'}`} />
-              <span
-                className={`absolute -top-1 -right-1 w-2 h-2 rounded-full border border-slate-900 ${
-                  gasSyncStatus.isSyncing
-                    ? 'bg-amber-400 animate-ping'
-                    : gasSyncStatus.isConnected
-                    ? 'bg-emerald-400'
-                    : 'bg-rose-500'
-                }`}
-              />
-            </div>
-            <span className="hidden lg:inline">Google Sheets</span>
-            {gasSyncStatus.lastSyncTime && (
-              <span className="hidden xl:inline text-[9.5px] font-mono text-emerald-300/80 font-normal">
-                {gasSyncStatus.lastSyncTime}
+            <QrCode className="w-4 h-4 text-teal-400" />
+            <span className="hidden md:inline">Pindai QR</span>
+          </button>
+
+          <button
+            onClick={onOpenLowStockModal}
+            className={`relative min-h-[36px] min-w-[36px] p-2 rounded-xl border transition-colors flex items-center justify-center shadow-2xs ${
+              lowStockItems.length > 0
+                ? 'border-amber-500/50 bg-amber-500/20 text-amber-300 hover:bg-amber-500/30'
+                : 'border-slate-700/80 text-slate-400 hover:text-white hover:bg-slate-800'
+            }`}
+            title="Peringatan Stok Minimum"
+          >
+            <Bell className="w-4 h-4" />
+            {lowStockItems.length > 0 && (
+              <span className="absolute -top-1 -right-1 bg-amber-500 text-slate-950 font-mono text-[10px] font-extrabold w-4 h-4 rounded-full flex items-center justify-center border-2 border-[#0A192F] tabular-nums shadow-xs">
+                {lowStockItems.length}
               </span>
             )}
           </button>
-        )}
 
-        {/* Pindai QR Button */}
-        <button
-          onClick={onOpenQRScanner}
-          className="min-h-[36px] px-2.5 sm:px-3 py-1.5 rounded-xl border border-teal-500/40 bg-teal-500/15 hover:bg-teal-500/25 text-teal-300 transition-colors flex items-center gap-1.5 font-bold text-xs shadow-2xs cursor-pointer"
-          title="Pindai QR Code Alat/Bahan"
-        >
-          <QrCode className="w-4 h-4 text-teal-400" />
-          <span className="hidden md:inline">Pindai QR</span>
-        </button>
-
-        {/* Low Stock Warning Bell */}
-        <button
-          onClick={onOpenLowStockModal}
-          className={`relative min-h-[36px] min-w-[36px] p-2 rounded-xl border transition-colors flex items-center justify-center shadow-2xs ${
-            lowStockItems.length > 0
-              ? 'border-amber-500/50 bg-amber-500/20 text-amber-300 hover:bg-amber-500/30'
-              : 'border-slate-700/80 text-slate-400 hover:text-white hover:bg-slate-800'
-          }`}
-          title="Peringatan Stok Minimum"
-        >
-          <Bell className="w-4 h-4" />
-          {lowStockItems.length > 0 && (
-            <span className="absolute -top-1 -right-1 bg-amber-500 text-slate-950 font-mono text-[10px] font-extrabold w-4 h-4 rounded-full flex items-center justify-center border-2 border-[#0A192F] tabular-nums shadow-xs">
-              {lowStockItems.length}
-            </span>
-          )}
-        </button>
-
-        {/* User Profile Pill */}
-        <div className="relative">
-          <button
-            onClick={() => setShowUserMenu(!showUserMenu)}
-            className="flex items-center gap-2 p-1.5 sm:px-2.5 sm:py-1.5 rounded-xl border border-slate-700/90 bg-slate-900/90 hover:bg-slate-800 transition-colors min-h-[36px] shadow-2xs"
-          >
-            {currentUser?.avatarUrl ? (
-              <img
-                src={currentUser.avatarUrl}
-                alt={currentUser.name}
-                className="w-7 h-7 rounded-lg object-cover border border-teal-500/50 shrink-0 shadow-2xs"
-              />
-            ) : (
-              <div className="w-7 h-7 rounded-lg bg-teal-500/20 text-teal-300 text-xs font-bold flex items-center justify-center border border-teal-500/30 shadow-xs">
-                {currentUser?.avatarInitials || 'ARC'}
+          <div className="relative">
+            <button
+              onClick={() => setShowUserMenu(!showUserMenu)}
+              className="flex items-center gap-2 p-1.5 sm:px-2.5 sm:py-1.5 rounded-xl border border-slate-700/90 bg-slate-900/90 hover:bg-slate-800 transition-colors min-h-[36px] shadow-2xs"
+            >
+              {currentUser?.avatarUrl ? (
+                <img
+                  src={currentUser.avatarUrl}
+                  alt={currentUser.name}
+                  className="w-7 h-7 rounded-lg object-cover border border-teal-500/50 shrink-0 shadow-2xs"
+                />
+              ) : (
+                <div className="w-7 h-7 rounded-lg bg-teal-500/20 text-teal-300 text-xs font-bold flex items-center justify-center border border-teal-500/30 shadow-xs">
+                  {currentUser?.avatarInitials || 'ARC'}
+                </div>
+              )}
+              <div className="hidden sm:flex flex-col text-left">
+                <span className="text-xs font-bold text-white truncate max-w-[110px]">
+                  {currentUser?.name || 'Petugas'}
+                </span>
+                <span className="text-[10px] font-medium text-amber-400/90 truncate max-w-[110px]">
+                  {currentUser?.roleTitle || 'Petugas Lab'}
+                </span>
               </div>
-            )}
-            <div className="hidden sm:flex flex-col text-left">
-              <span className="text-xs font-bold text-white truncate max-w-[110px]">
-                {currentUser?.name || 'Petugas'}
-              </span>
-              <span className="text-[10px] font-medium text-amber-400/90 truncate max-w-[110px]">
-                {currentUser?.roleTitle || 'Petugas Lab'}
-              </span>
-            </div>
-            <ChevronDown className="w-3.5 h-3.5 text-slate-400 hidden sm:block" />
-          </button>
+              <ChevronDown className="w-3.5 h-3.5 text-slate-400 hidden sm:block" />
+            </button>
 
-          {/* User Profile Dropdown Popover */}
-          {showUserMenu && (
-            <div className="absolute right-0 mt-2 w-80 bg-white/95 backdrop-blur-xl rounded-2xl shadow-xl border border-slate-200/90 p-2.5 z-50 animate-in fade-in zoom-in-95 duration-150">
-              <div className="px-3 py-2.5 bg-slate-50/80 rounded-xl border border-slate-100 mb-2">
-                <div className="flex items-center gap-3">
-                  {currentUser?.avatarUrl ? (
-                    <img
-                      src={currentUser.avatarUrl}
-                      alt={currentUser.name}
-                      className="w-10 h-10 rounded-xl object-cover border-2 border-teal-500/40 shrink-0"
-                    />
-                  ) : (
-                    <div className="w-10 h-10 rounded-xl bg-slate-900 text-teal-300 font-bold flex items-center justify-center text-sm shrink-0">
-                      {currentUser?.avatarInitials || 'ARC'}
+            {showUserMenu && (
+              <div className="absolute right-0 mt-2 w-80 bg-white/95 backdrop-blur-xl rounded-2xl shadow-xl border border-slate-200/90 p-2.5 z-50 animate-in fade-in zoom-in-95 duration-150">
+                <div className="px-3 py-2.5 bg-slate-50/80 rounded-xl border border-slate-100 mb-2">
+                  <div className="flex items-center gap-3">
+                    {currentUser?.avatarUrl ? (
+                      <img
+                        src={currentUser.avatarUrl}
+                        alt={currentUser.name}
+                        className="w-10 h-10 rounded-xl object-cover border-2 border-teal-500/40 shrink-0"
+                      />
+                    ) : (
+                      <div className="w-10 h-10 rounded-xl bg-slate-900 text-teal-300 font-bold flex items-center justify-center text-sm shrink-0">
+                        {currentUser?.avatarInitials || 'ARC'}
+                      </div>
+                    )}
+                    <div className="truncate">
+                      <p className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">
+                        Sesi Login Pengguna
+                      </p>
+                      <p className="text-xs font-bold text-slate-900 truncate">{currentUser?.name}</p>
+                      <p className="text-[10.5px] font-mono text-teal-700 truncate">{currentUser?.email}</p>
                     </div>
-                  )}
-                  <div className="truncate">
-                    <p className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">
-                      Sesi Login Pengguna
-                    </p>
-                    <p className="text-xs font-bold text-slate-900 truncate">{currentUser?.name}</p>
-                    <p className="text-[10.5px] font-mono text-teal-700 truncate">{currentUser?.email}</p>
                   </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowUserMenu(false);
+                      if (onOpenProfileModal) onOpenProfileModal();
+                    }}
+                    className="w-full mt-2.5 py-1.5 px-2 bg-white hover:bg-teal-50 text-teal-800 border border-teal-200/80 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1.5 transition-colors shadow-2xs"
+                  >
+                    <Camera className="w-3.5 h-3.5 text-teal-600" />
+                    <span>Kelola Foto & Profil Saya</span>
+                  </button>
                 </div>
 
-                {/* Button Ganti Foto Profil */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowUserMenu(false);
-                    if (onOpenProfileModal) onOpenProfileModal();
-                  }}
-                  className="w-full mt-2.5 py-1.5 px-2 bg-white hover:bg-teal-50 text-teal-800 border border-teal-200/80 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1.5 transition-colors shadow-2xs"
-                >
-                  <Camera className="w-3.5 h-3.5 text-teal-600" />
-                  <span>Kelola Foto & Profil Saya</span>
-                </button>
-              </div>
+                <div className="pt-2 mt-2 border-t border-slate-100 space-y-1">
+                  {isAdmin ? (
+                    <button
+                      onClick={() => {
+                        setActiveTab('settings');
+                        setShowUserMenu(false);
+                      }}
+                      className="w-full flex items-center justify-between px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 rounded-xl transition-colors cursor-pointer"
+                    >
+                      <div className="flex items-center gap-2">
+                        <Settings className="w-3.5 h-3.5 text-teal-700" />
+                        <span>Kelola Pengguna & Pengaturan</span>
+                      </div>
+                      <span className="text-[9px] bg-slate-100 text-slate-700 font-bold px-1.5 py-0.5 rounded">
+                        Admin
+                      </span>
+                    </button>
+                  ) : (
+                    <div className="flex items-center justify-between px-3 py-2 text-xs font-medium text-slate-400 bg-slate-50 rounded-xl">
+                      <div className="flex items-center gap-2">
+                        <Settings className="w-3.5 h-3.5 text-slate-400" />
+                        <span>Kelola Pengguna</span>
+                      </div>
+                      <span className="text-[9px] bg-amber-50 text-amber-800 border border-amber-200/80 font-bold px-1.5 py-0.5 rounded">
+                        Khusus Admin
+                      </span>
+                    </div>
+                  )}
 
-              <div className="pt-2 mt-2 border-t border-slate-100 space-y-1">
-                {isAdmin ? (
                   <button
                     onClick={() => {
-                      setActiveTab('settings');
+                      logout();
                       setShowUserMenu(false);
                     }}
-                    className="w-full flex items-center justify-between px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 rounded-xl transition-colors cursor-pointer"
+                    className="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 rounded-xl transition-colors cursor-pointer"
                   >
-                    <div className="flex items-center gap-2">
-                      <Settings className="w-3.5 h-3.5 text-teal-700" />
-                      <span>Kelola Pengguna & Pengaturan</span>
-                    </div>
-                    <span className="text-[9px] bg-slate-100 text-slate-700 font-bold px-1.5 py-0.5 rounded">
-                      Admin
-                    </span>
+                    <LogOut className="w-3.5 h-3.5" />
+                    <span>Keluar Sistem</span>
                   </button>
-                ) : (
-                  <div className="flex items-center justify-between px-3 py-2 text-xs font-medium text-slate-400 bg-slate-50 rounded-xl">
-                    <div className="flex items-center gap-2">
-                      <Settings className="w-3.5 h-3.5 text-slate-400" />
-                      <span>Kelola Pengguna</span>
-                    </div>
-                    <span className="text-[9px] bg-amber-50 text-amber-800 border border-amber-200/80 font-bold px-1.5 py-0.5 rounded">
-                      Khusus Admin
-                    </span>
-                  </div>
-                )}
-
-                <button
-                  onClick={() => {
-                    logout();
-                    setShowUserMenu(false);
-                  }}
-                  className="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 rounded-xl transition-colors cursor-pointer"
-                >
-                  <LogOut className="w-3.5 h-3.5" />
-                  <span>Keluar Sistem</span>
-                </button>
+                </div>
               </div>
-            </div>
-          )}
+            )}
+          </div>
         </div>
-      </div>
-    </header>
+      </header>
     </>
   );
 };

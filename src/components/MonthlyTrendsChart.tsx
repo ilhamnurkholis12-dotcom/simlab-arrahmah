@@ -5,8 +5,6 @@ import {
   Bar,
   AreaChart,
   Area,
-  ComposedChart,
-  Line,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -22,7 +20,6 @@ import {
   LineChart as LineChartIcon,
   Filter,
   Sparkles,
-  AlertTriangle,
   Clock,
   ShoppingCart,
   Copy,
@@ -30,10 +27,6 @@ import {
   ChevronDown,
   ChevronUp,
   Info,
-  Calendar,
-  Layers,
-  ArrowRight,
-  ShieldAlert,
   Flame,
   CheckCircle2,
 } from 'lucide-react';
@@ -62,7 +55,6 @@ export const MonthlyTrendsChart: React.FC<MonthlyTrendsChartProps> = ({
 
   // Forecasting feature states
   const [enableForecast, setEnableForecast] = useState<boolean>(true);
-  const [forecastHorizon, setForecastHorizon] = useState<'nov-des' | 'q1-next'>('nov-des');
   const [isRecommendationOpen, setIsRecommendationOpen] = useState<boolean>(true);
   const [recommendationFilter, setRecommendationFilter] = useState<'ALL' | 'KRITIS' | 'CHEMICAL' | 'TOOLS'>('ALL');
   const [copiedSuccess, setCopiedSuccess] = useState<boolean>(false);
@@ -85,7 +77,6 @@ export const MonthlyTrendsChart: React.FC<MonthlyTrendsChartProps> = ({
   // Calculate monthly stats from actual transactions for historical months (Jan-Okt 2026)
   // and run Weighted Moving Average (WMA) + Trend Projection for Nov-Des 2026
   const monthlyData = useMemo(() => {
-    // 1. Calculate actual numbers for Jan - Okt
     const rawData = monthLabels.map((m) => {
       const monthPrefix = `2026-${m.num < 10 ? `0${m.num}` : m.num}`;
 
@@ -123,7 +114,6 @@ export const MonthlyTrendsChart: React.FC<MonthlyTrendsChartProps> = ({
       };
     });
 
-    // 2. Compute Weighted Moving Average (WMA-3) & Trend Momentum from recent active months (Agu, Sep, Okt)
     const aguKeluar = rawData[7]?.keluar || 0;
     const sepKeluar = rawData[8]?.keluar || 0;
     const oktKeluar = rawData[9]?.keluar || 0;
@@ -132,41 +122,31 @@ export const MonthlyTrendsChart: React.FC<MonthlyTrendsChartProps> = ({
     const sepMasuk = rawData[8]?.masuk || 0;
     const oktMasuk = rawData[9]?.masuk || 0;
 
-    // Weighted average: October weight 3, September weight 2, August weight 1
     const wmaKeluar = (oktKeluar * 3 + sepKeluar * 2 + aguKeluar * 1) / 6;
     const trendKeluarSlope = (oktKeluar - aguKeluar) / 2;
-
     const wmaMasuk = (oktMasuk * 3 + sepMasuk * 2 + aguMasuk * 1) / 6;
 
-    // Projected consumption for November & December
-    // Nov: peak practicum semester ganjil preparation for final assessment
     const projKeluarNov = Math.max(
       Math.round(wmaKeluar + trendKeluarSlope * 0.4),
       Math.round(wmaKeluar * 0.95),
       8
     );
-    // Safety buffer replenishment recommended for Nov
     const projMasukNov = Math.max(Math.round(projKeluarNov * 1.2), Math.round(wmaMasuk * 1.1), 12);
 
-    // Des: semester closing, stock count & buffer for semester genap 2027
     const projKeluarDes = Math.max(
       Math.round(wmaKeluar + trendKeluarSlope * 0.8),
       Math.round(wmaKeluar * 0.85),
       6
     );
-    // Procurement recommended for semester genap restock in December
     const projMasukDes = Math.max(Math.round(projKeluarDes * 1.35), Math.round(wmaMasuk * 1.25), 18);
 
-    // 3. Attach projection to November (10) and December (11)
     if (enableForecast) {
-      // Nov
       rawData[10].forecastKeluar = projKeluarNov;
       rawData[10].forecastMasuk = projMasukNov;
-      rawData[10].keluar = projKeluarNov; // For unified chart rendering
+      rawData[10].keluar = projKeluarNov;
       rawData[10].masuk = projMasukNov;
       rawData[10].netto = projMasukNov - projKeluarNov;
 
-      // Des
       rawData[11].forecastKeluar = projKeluarDes;
       rawData[11].forecastMasuk = projMasukDes;
       rawData[11].keluar = projKeluarDes;
@@ -177,28 +157,19 @@ export const MonthlyTrendsChart: React.FC<MonthlyTrendsChartProps> = ({
     return rawData;
   }, [transactions, selectedLab, enableForecast]);
 
-  // Aggregate insights (Memoized)
   const {
     totalMasukYear,
     totalKeluarYear,
-    peakKeluarMonth,
     forecastNextMonthKeluar,
     forecastNextMonthMasuk,
   } = useMemo(() => {
     let masukSum = 0;
     let keluarSum = 0;
-    let maxKeluar = -1;
-    let peak = monthlyData[0];
 
-    // Compute actual historical sum (Jan-Okt)
     monthlyData.forEach((d) => {
       if (d.isActual) {
         masukSum += d.masuk;
         keluarSum += d.keluar;
-        if (d.keluar > maxKeluar) {
-          maxKeluar = d.keluar;
-          peak = d;
-        }
       }
     });
 
@@ -207,18 +178,15 @@ export const MonthlyTrendsChart: React.FC<MonthlyTrendsChartProps> = ({
     return {
       totalMasukYear: masukSum,
       totalKeluarYear: keluarSum,
-      peakKeluarMonth: peak,
       forecastNextMonthKeluar: novData?.forecastKeluar || 0,
       forecastNextMonthMasuk: novData?.forecastMasuk || 0,
     };
   }, [monthlyData]);
 
-  // Inventory Item-Level Forecasting & Procurement Recommendations
   const procurementRecommendations = useMemo(() => {
     const list: ProcurementRecommendation[] = [];
 
     items.forEach((item) => {
-      // Lab filter check
       if (selectedLab !== 'ALL') {
         const itemInLab =
           item.primaryLab === selectedLab || (item.distribution?.[selectedLab] || 0) > 0;
@@ -230,7 +198,6 @@ export const MonthlyTrendsChart: React.FC<MonthlyTrendsChartProps> = ({
           ? item.currentTotalStock
           : item.distribution?.[selectedLab] || 0;
 
-      // Calculate recent burn rate based on historical outbound
       const relevantTxs = transactions.filter(
         (t) =>
           t.itemId === item.id &&
@@ -239,11 +206,9 @@ export const MonthlyTrendsChart: React.FC<MonthlyTrendsChartProps> = ({
       );
 
       const actualOutUnits = relevantTxs.reduce((sum, t) => sum + t.quantity, 0);
-      // Fallback burn rate: historical out over 10 months or scaled from item.totalOut
       const totalOutCount = actualOutUnits > 0 ? actualOutUnits : item.totalOut;
       const monthlyBurnRate = Math.max(0.1, Math.round((totalOutCount / 10) * 10) / 10);
 
-      // Remaining stock lifespan in days
       const dailyBurnRate = monthlyBurnRate / 30;
       const stockLifespanDays =
         dailyBurnRate > 0
@@ -252,8 +217,6 @@ export const MonthlyTrendsChart: React.FC<MonthlyTrendsChartProps> = ({
           ? 0
           : 999;
 
-      // Recommended restock formula:
-      // Safety Stock = 2x Minimum Alert + 2 Bulan Konsumsi Rutin
       const safetyBuffer = Math.max(
         item.minStockAlert * 2,
         Math.ceil(monthlyBurnRate * 2.5),
@@ -266,7 +229,6 @@ export const MonthlyTrendsChart: React.FC<MonthlyTrendsChartProps> = ({
         Math.ceil(safetyBuffer - currentStock + defectReplacement)
       );
 
-      // Urgency determination
       let urgency: 'KRITIS' | 'WASPADA' | 'TERJADWAL' = 'TERJADWAL';
       let reason = 'Pemenuhan stok pengaman laboratorium';
 
@@ -281,7 +243,6 @@ export const MonthlyTrendsChart: React.FC<MonthlyTrendsChartProps> = ({
         reason = `Terdapat ${defectReplacement} unit rusak berat yang perlu diganti.`;
       }
 
-      // Filter: only include items that genuinely need replenishment or attention
       if (recommendedOrder > 0 || currentStock <= item.minStockAlert * 1.5) {
         list.push({
           item,
@@ -296,7 +257,6 @@ export const MonthlyTrendsChart: React.FC<MonthlyTrendsChartProps> = ({
       }
     });
 
-    // Sort: KRITIS first, then WASPADA, then lowest days remaining
     return list.sort((a, b) => {
       const priorityOrder = { KRITIS: 0, WASPADA: 1, TERJADWAL: 2 };
       if (priorityOrder[a.urgency] !== priorityOrder[b.urgency]) {
@@ -306,7 +266,6 @@ export const MonthlyTrendsChart: React.FC<MonthlyTrendsChartProps> = ({
     });
   }, [items, transactions, selectedLab]);
 
-  // Filtered recommendations based on tab chip
   const filteredRecommendations = useMemo(() => {
     switch (recommendationFilter) {
       case 'KRITIS':
@@ -324,7 +283,6 @@ export const MonthlyTrendsChart: React.FC<MonthlyTrendsChartProps> = ({
     }
   }, [procurementRecommendations, recommendationFilter]);
 
-  // Copy recommendation plan to clipboard
   const handleCopyRecommendations = () => {
     if (procurementRecommendations.length === 0) {
       showToast({
@@ -381,7 +339,7 @@ export const MonthlyTrendsChart: React.FC<MonthlyTrendsChartProps> = ({
         showToast({
           type: 'success',
           title: 'Rekomendasi Berhasil Disalin',
-          message: `${procurementRecommendations.length} data pengadaan siap ditempel (paste) ke Microsoft Excel atau Google Sheets.`,
+          message: `${procurementRecommendations.length} data pengadaan siap ditempel (paste) ke Microsoft Excel / Spreadsheet.`,
         });
       })
       .catch(() => {
@@ -393,7 +351,6 @@ export const MonthlyTrendsChart: React.FC<MonthlyTrendsChartProps> = ({
       });
   };
 
-  // Custom clean tooltip matching design constitution
   const CustomTooltip = ({ active, payload }: any) => {
     if (active && payload && payload.length) {
       const data = payload[0].payload;
@@ -476,7 +433,6 @@ export const MonthlyTrendsChart: React.FC<MonthlyTrendsChartProps> = ({
 
   return (
     <div className="bg-white/95 backdrop-blur-xs p-6 sm:p-7 rounded-3xl border border-slate-200/90 shadow-sm space-y-6">
-      {/* Chart Top Header & Controls */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
@@ -498,9 +454,7 @@ export const MonthlyTrendsChart: React.FC<MonthlyTrendsChartProps> = ({
           </p>
         </div>
 
-        {/* Filter and View Toggles (hidden on print) */}
         <div className="no-print flex flex-wrap items-center gap-2">
-          {/* Forecasting Toggle Switch */}
           <button
             onClick={() => setEnableForecast(!enableForecast)}
             className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 border shadow-2xs ${
@@ -514,7 +468,6 @@ export const MonthlyTrendsChart: React.FC<MonthlyTrendsChartProps> = ({
             <span>{enableForecast ? 'Peramalan: Aktif' : 'Aktifkan Peramalan'}</span>
           </button>
 
-          {/* Lab Selector */}
           <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5">
             <Filter className="w-3.5 h-3.5 text-slate-400" />
             <select
@@ -530,7 +483,6 @@ export const MonthlyTrendsChart: React.FC<MonthlyTrendsChartProps> = ({
             </select>
           </div>
 
-          {/* Chart Type Toggle */}
           <div className="flex rounded-lg border border-slate-200 p-0.5 bg-slate-100 text-xs">
             <button
               onClick={() => setChartType('bar')}
@@ -560,7 +512,6 @@ export const MonthlyTrendsChart: React.FC<MonthlyTrendsChartProps> = ({
         </div>
       </div>
 
-      {/* Summary KPI Strip with Forecasting Metrics */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-50/80 p-3.5 rounded-2xl border border-slate-100 text-xs">
         <div>
           <span className="text-[10px] text-slate-500 uppercase font-semibold block">
@@ -601,7 +552,6 @@ export const MonthlyTrendsChart: React.FC<MonthlyTrendsChartProps> = ({
         </div>
       </div>
 
-      {/* Recharts Canvas */}
       <div className="w-full h-72 sm:h-80 pt-2 relative">
         <ResponsiveContainer width="100%" height="100%">
           {chartType === 'bar' ? (
@@ -648,7 +598,6 @@ export const MonthlyTrendsChart: React.FC<MonthlyTrendsChartProps> = ({
                 )}
               />
 
-              {/* Reference line separating actual data (Jan-Okt) and forecast (Nov-Des) */}
               {enableForecast && (
                 <ReferenceLine
                   x="Okt"
@@ -771,7 +720,6 @@ export const MonthlyTrendsChart: React.FC<MonthlyTrendsChartProps> = ({
         </ResponsiveContainer>
       </div>
 
-      {/* Explanatory Note on Chart */}
       {enableForecast && (
         <div className="flex items-center gap-2 text-[11px] text-slate-500 bg-violet-50/60 p-2.5 rounded-xl border border-violet-100">
           <Info className="w-3.5 h-3.5 text-violet-600 shrink-0" />
@@ -783,7 +731,6 @@ export const MonthlyTrendsChart: React.FC<MonthlyTrendsChartProps> = ({
         </div>
       )}
 
-      {/* SECTION: PROCUREMENT RECOMMENDATIONS (Rekomendasi Pengadaan Barang Masa Depan) */}
       <div className="pt-2 border-t border-slate-200/80">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3">
           <div className="flex items-center gap-2">
@@ -807,7 +754,7 @@ export const MonthlyTrendsChart: React.FC<MonthlyTrendsChartProps> = ({
             <button
               onClick={handleCopyRecommendations}
               className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-all flex items-center gap-1.5 shadow-2xs"
-              title="Salin tabel rekomendasi dalam format TSV untuk Microsoft Excel / Google Sheets"
+              title="Salin tabel rekomendasi dalam format TSV untuk Microsoft Excel / Spreadsheet"
             >
               {copiedSuccess ? (
                 <>
@@ -836,10 +783,8 @@ export const MonthlyTrendsChart: React.FC<MonthlyTrendsChartProps> = ({
           </div>
         </div>
 
-        {/* Expandable Table Content */}
         {isRecommendationOpen && (
           <div className="space-y-3 pt-2">
-            {/* Filter Chips */}
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <button
                 onClick={() => setRecommendationFilter('ALL')}
@@ -894,7 +839,6 @@ export const MonthlyTrendsChart: React.FC<MonthlyTrendsChartProps> = ({
               </button>
             </div>
 
-            {/* Recommendations Table */}
             <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
@@ -1008,7 +952,6 @@ export const MonthlyTrendsChart: React.FC<MonthlyTrendsChartProps> = ({
               </table>
             </div>
 
-            {/* Procurement Planning Footer Insight */}
             <div className="p-3 bg-slate-50/80 rounded-xl border border-slate-200/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-500">
               <div className="flex items-center gap-2">
                 <Info className="w-3.5 h-3.5 text-teal-600 shrink-0" />
