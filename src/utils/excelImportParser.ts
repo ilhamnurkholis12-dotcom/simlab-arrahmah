@@ -1,5 +1,5 @@
 import * as XLSX from 'xlsx';
-import { LabId, ItemCategory, InventoryItem, UserAccount, LAB_DEFINITIONS } from '../types/inventory';
+import { LabId, ItemCategory, InventoryItem, UserAccount } from '../types/inventory';
 import {
   ParsedStokAwalRow,
   ParsedStokMasukRow,
@@ -42,8 +42,6 @@ export function calculatePhysicalPackagingCount(item: InventoryItem, labId?: Lab
     const rawLabStock = item.distribution?.[labId] || 0;
     if (rawLabStock <= 0) return 0;
 
-    // If unit is chemical netto (e.g. gram, ml) or it's a chemical with large raw number:
-    // 1 row/lot represents 1 physical packaging container (Botol / Kemasan)
     if (isNetto || (isChemical && rawLabStock >= 30)) {
       return 1;
     }
@@ -54,7 +52,6 @@ export function calculatePhysicalPackagingCount(item: InventoryItem, labId?: Lab
   if (rawTotal <= 0) return 0;
 
   if (isNetto || (isChemical && rawTotal >= 30)) {
-    // If distributed to specific labs, count labs with >0 stock, minimum 1
     const activeLabsCount = Object.values(item.distribution || {}).filter((qty) => (qty || 0) > 0).length;
     return Math.max(1, activeLabsCount);
   }
@@ -63,8 +60,8 @@ export function calculatePhysicalPackagingCount(item: InventoryItem, labId?: Lab
 }
 
 /**
- * Extracts numeric value and unit from strings preserving raw units:
- * e.g. "100 gram", "500 ml", "1 liter", "2 roll", "50 botol", "15 unit", "10 pcs", "1 set"
+ * Extracts numeric value and standardized unit while preserving:
+ * unit, pcs, gram, pack, ml (from mL/ml), set, roll, sheet, botol, kotak, jerigen, kit, lembar, liter, kg
  */
 export function extractNumberAndUnit(input: string | number | null | undefined): {
   number: number;
@@ -81,8 +78,9 @@ export function extractNumberAndUnit(input: string | number | null | undefined):
   const str = String(input).trim();
   const lower = str.toLowerCase();
 
-  // 1. Check for explicit packaging keyword first if any (e.g. "4 botol (500ml)", "2 roll", "50 botol", "15 unit")
-  const packagingRegex = /(\d+(?:[.,]\d+)?)\s*(botol|btl|pack|pak|kotak|box|set|st|roll|rol|tube|tabung|jerigen|drigen|vial|lembar|kit|buah|bh|pcs|unit)/i;
+  // 1. Cek satuan kemasan eksplisit terlebih dahulu (contoh: "4 botol (500ml)", "2 roll", "10 pcs")
+  const packagingRegex =
+    /(\d+(?:[.,]\d+)?)\s*(botol|btl|pack|pak|kotak|box|set|st|roll|rol|sheet|tube|tabung|jerigen|drigen|vial|lembar|kit|buah|bh|pcs|unit)\b/i;
   const packMatch = lower.match(packagingRegex);
 
   if (packMatch) {
@@ -95,16 +93,17 @@ export function extractNumberAndUnit(input: string | number | null | undefined):
     else if (['kotak', 'box'].includes(rawPackUnit)) standardizedUnit = 'kotak';
     else if (['set', 'st'].includes(rawPackUnit)) standardizedUnit = 'set';
     else if (['roll', 'rol'].includes(rawPackUnit)) standardizedUnit = 'roll';
+    else if (['sheet'].includes(rawPackUnit)) standardizedUnit = 'sheet';
     else if (['jerigen', 'drigen'].includes(rawPackUnit)) standardizedUnit = 'jerigen';
     else if (['kit'].includes(rawPackUnit)) standardizedUnit = 'kit';
     else if (['pcs'].includes(rawPackUnit)) standardizedUnit = 'pcs';
     else if (['lembar'].includes(rawPackUnit)) standardizedUnit = 'lembar';
     else if (['buah', 'bh', 'unit'].includes(rawPackUnit)) standardizedUnit = 'unit';
-    
+
     return { number: qty, unit: standardizedUnit };
   }
 
-  // 2. Match first sequence of numbers e.g. "100 gram", "500 ml", "1 liter", "2,5 liter"
+  // 2. Fallback untuk satuan netto / teks umum (contoh: "100 gram", "500 mL", "2,5 liter")
   const numMatch = str.match(/(\d+(?:[.,]\d+)?)/);
   if (!numMatch) {
     return { number: 0, unit: 'unit' };
@@ -115,13 +114,14 @@ export function extractNumberAndUnit(input: string | number | null | undefined):
   const unitMatch = remainder.match(/[a-zA-Z]+/);
   let unit = unitMatch ? unitMatch[0].toLowerCase() : 'unit';
 
-  // Standardize common unit names while keeping gram, ml, liter, roll, etc. intact!
-  if (['bh', 'buah', 'unit'].includes(unit)) unit = 'unit';  
+  if (['bh', 'buah', 'unit'].includes(unit)) unit = 'unit';
+  else if (unit === 'pcs') unit = 'pcs';
   else if (['btl', 'botol'].includes(unit)) unit = 'botol';
   else if (['pk', 'pack', 'pak'].includes(unit)) unit = 'pack';
   else if (['kotak', 'box'].includes(unit)) unit = 'kotak';
   else if (['st', 'set'].includes(unit)) unit = 'set';
   else if (['roll', 'rol'].includes(unit)) unit = 'roll';
+  else if (['sheet'].includes(unit)) unit = 'sheet';
   else if (['l', 'liter', 'ltr'].includes(unit)) unit = 'liter';
   else if (['ml', 'milli'].includes(unit)) unit = 'ml';
   else if (['gr', 'gram', 'g'].includes(unit)) unit = 'gram';
@@ -168,15 +168,10 @@ export function resolveCategory(jenis: 'alat' | 'reagen', labId: LabId): ItemCat
 }
 
 /**
- * Maps sheet name to system LabId:
- * - FISIKA / FISIKA (SMA) -> FISIKA
- * - KIMIA / KIMIA (SMA) -> KIMIA
- * - BIOLOGI / BIOLOGI (SMA) -> BIOLOGI
- * - IPA TERPADU (SMP) / IPA SMP / SMP -> SMP_TERPADU
+ * Maps sheet name to system LabId
  */
 export function mapSheetToLabId(sheetName: string): LabId {
   const upper = sheetName.toUpperCase().trim();
-  // Check SMP / Terpadu / Science first
   if (upper.includes('SMP') || upper.includes('TERPADU') || upper.includes('SCIENCE')) {
     return 'SMP_TERPADU';
   }
@@ -237,68 +232,37 @@ export const OFFICIAL_STAFF_ACCOUNTS: OfficialStaffProfile[] = [
 ];
 
 /**
- * Strict resolver that locks PIC mapping exclusively to the 4 official staff accounts:
- * - Mengandung 'Oktaviawan' -> Oktaviawan Arif Sudarsono, M. Pd., Gr. (oktaviawan901@guru.smp.belajar.id)
- * - Mengandung 'Ilham' -> Ilham Nurkholis Majid, S. Pd., Gr. (Ilham.nurkholis114@guru.sma.belajar.id)
- * - Mengandung 'Siti' atau 'Aminatuh' -> Siti Aminatuh Juhriah, M. Si., Gr. (sitijuhriahssi21@guru.sma.belajar.id)
- * - Mengandung 'Farkhatul' -> Farkhatul Amaliya, S. Pd (farkhatullamaliyaa@gmail.com)
- * - Fallback (kosong / nama lain) -> Langsung ke Kepala Lab (Ilham Nurkholis Majid, S. Pd., Gr.)
- * 
- * TIDAK PERNAH MEMBUAT AKUN BARU.
+ * Strict resolver locking PIC mapping exclusively to the 4 official staff accounts
  */
 export function resolveOfficialPicAccount(rawText: string | null | undefined): OfficialStaffProfile {
   const str = String(rawText || '').toLowerCase();
 
-  // 1. Cek Oktaviawan
-  if (str.includes('oktaviawan')) {
-    return OFFICIAL_STAFF_ACCOUNTS[1];
-  }
+  if (str.includes('oktaviawan')) return OFFICIAL_STAFF_ACCOUNTS[1];
+  if (str.includes('ilham')) return OFFICIAL_STAFF_ACCOUNTS[0];
+  if (str.includes('siti') || str.includes('aminatuh')) return OFFICIAL_STAFF_ACCOUNTS[2];
+  if (str.includes('farkhatul')) return OFFICIAL_STAFF_ACCOUNTS[3];
 
-  // 2. Cek Ilham
-  if (str.includes('ilham')) {
-    return OFFICIAL_STAFF_ACCOUNTS[0];
-  }
-
-  // 3. Cek Siti atau Aminatuh
-  if (str.includes('siti') || str.includes('aminatuh')) {
-    return OFFICIAL_STAFF_ACCOUNTS[2];
-  }
-
-  // 4. Cek Farkhatul
-  if (str.includes('farkhatul')) {
-    return OFFICIAL_STAFF_ACCOUNTS[3];
-  }
-
-  // 5. Fallback ke Kepala Lab Utama (Ilham Nurkholis Majid)
   return OFFICIAL_STAFF_ACCOUNTS[0];
 }
 
-/**
- * Extracts PIC / Laboran name from explicit column or from notes/row text
- * strictly locked to the 4 official accounts with fallback to Kepala Lab.
- */
 export function extractPicName(rawText: string, specificPicColValue?: string): string {
   const combined = `${specificPicColValue || ''} ${rawText || ''}`;
   return resolveOfficialPicAccount(combined).name;
 }
 
-/**
- * Always returns the official staff profile mapped to avoid creating new users
- */
 export function generateLaboranAccount(
   rawName: string,
   _assignedLab: LabId | 'ALL' = 'ALL',
   _existingUsers: UserAccount[] = []
 ): DetectedLaboranUser {
   const official = resolveOfficialPicAccount(rawName);
-
   return {
     name: official.name,
     email: official.email,
     role: 'laboran',
     passwordDefault: 'labarcss2026',
     assignedLab: official.assignedLab,
-    isNew: false, // Tidak pernah baru
+    isNew: false,
   };
 }
 
@@ -323,57 +287,39 @@ function detectColumns(headerRow: any[], isSection2 = false): ColumnMapping {
     if (col === null || col === undefined) return;
     const text = String(col).toLowerCase().trim();
 
-    // Nama
     if (/(nama|alat|bahan|barang|item)/i.test(text) && !/(jenis|tipe)/i.test(text)) {
       if (namaIndex === -1) namaIndex = idx;
     }
 
-    // Penyimpanan
     if (/(penyimpanan|lokasi|rak|ruang|posisi|tempat)/i.test(text)) {
       if (penyimpananIndex === -1) penyimpananIndex = idx;
     }
 
-    // Keterangan / Stok
     if (/(keterangan|ket|stok|jumlah|qty|vol|volume|kuantitas)/i.test(text)) {
       if (keteranganIndex === -1) keteranganIndex = idx;
     }
 
-    // Jenis Item
     if (/(jenis|tipe|kategori|sifat)/i.test(text)) {
       if (jenisIndex === -1) jenisIndex = idx;
     }
 
-    // Tanggal
     if (/(tanggal|tgl|waktu|date|ta|tahun)/i.test(text)) {
       if (tanggalIndex === -1) tanggalIndex = idx;
     }
 
-    // PIC / Penanggung Jawab
     if (/(pic|penanggung|pj|laboran|petugas|penerima|user|pengadaan\s*oleh)/i.test(text)) {
       if (picIndex === -1) picIndex = idx;
     }
   });
 
-  // Fallbacks if not recognized by keyword
-  if (namaIndex === -1) {
-    namaIndex = 1; // commonly column B (A is usually No)
-  }
-  if (penyimpananIndex === -1) {
-    penyimpananIndex = isSection2 ? 3 : 3;
-  }
-  if (keteranganIndex === -1) {
-    keteranganIndex = isSection2 ? 2 : 4;
-  }
-  if (jenisIndex === -1) {
-    jenisIndex = 2;
-  }
+  if (namaIndex === -1) namaIndex = 1;
+  if (penyimpananIndex === -1) penyimpananIndex = 3;
+  if (keteranganIndex === -1) keteranganIndex = isSection2 ? 2 : 4;
+  if (jenisIndex === -1) jenisIndex = 2;
 
   return { namaIndex, penyimpananIndex, keteranganIndex, jenisIndex, tanggalIndex, picIndex };
 }
 
-/**
- * Checks if a row indicates the boundary to Section 2: "Stok Masuk Baru (TA 2026/2027)"
- */
 function isSection2Header(row: any[]): boolean {
   if (!row || !Array.isArray(row)) return false;
   const joined = row.join(' ').toLowerCase();
@@ -389,13 +335,13 @@ function isSection2Header(row: any[]): boolean {
 }
 
 /**
- * Parses an entire Excel workbook according to the specified 4-step logic
+ * Parses an entire Excel workbook according to the SIMLAB multi-sheet specification
  */
 export function parseExcelInventoryWorkbook(
   workbook: XLSX.WorkBook,
   fileName: string,
   existingItems: InventoryItem[],
-  existingUsers: UserAccount[] = []
+  _existingUsers: UserAccount[] = []
 ): ExcelImportSummary {
   const summary: ExcelImportSummary = {
     fileName,
@@ -409,15 +355,11 @@ export function parseExcelInventoryWorkbook(
     errors: [],
   };
 
-  const detectedPicMap = new Map<string, DetectedLaboranUser>();
-
-  // Build a lookup map of existing items by normalized name
   const existingItemsMap = new Map<string, InventoryItem>();
   existingItems.forEach((item) => {
     existingItemsMap.set(normalizeItemName(item.name), item);
   });
 
-  // Also keep track of items newly created during Stok Awal in this import
   const currentStokAwalMap = new Map<string, { name: string; labId: LabId; index: number }>();
 
   workbook.SheetNames.forEach((sheetName) => {
@@ -431,9 +373,7 @@ export function parseExcelInventoryWorkbook(
       blankrows: false,
     });
 
-    if (rawRows.length === 0) {
-      return;
-    }
+    if (rawRows.length === 0) return;
 
     const sheetResult: SheetParseResult = {
       sheetName,
@@ -455,16 +395,13 @@ export function parseExcelInventoryWorkbook(
       const rowStr = row.map((c) => String(c || '').trim()).join(' ');
       if (!rowStr) continue;
 
-      // Check if this row is the Section 2 title
       if (isSection2Header(row)) {
         isSection2 = true;
-        section2Cols = null; // will detect headers for section 2 on subsequent rows
+        section2Cols = null;
         continue;
       }
 
-      // If we haven't found Section 2 yet, check if this is a header row for Section 1
       if (!isSection2) {
-        // Check if header row
         const hasHeaderKeywords =
           /(nama|alat|bahan)/i.test(rowStr) && /(penyimpanan|keterangan|stok|jenis)/i.test(rowStr);
         if (hasHeaderKeywords && !section1Cols) {
@@ -473,17 +410,15 @@ export function parseExcelInventoryWorkbook(
         }
 
         if (!section1Cols) {
-          // Skip title banner rows before the header
           if (/(stok awal|ta 2025|rekapitulasi|daftar inventaris)/i.test(rowStr)) {
             continue;
           }
-          // Default heuristic columns if no clear header line
           section1Cols = detectColumns(['No', 'Nama Alat dan Bahan', 'Jenis Item', 'Penyimpanan', 'Keterangan'], false);
         }
 
-        // Process Section 1 data row
         const rawName = String(row[section1Cols.namaIndex] || '').trim();
-        if (!rawName || /^(no|nomor|nama|total|jumlah)$/i.test(rawName)) {
+        // Lewati baris kosong, header berulang, atau placeholder '-' (seperti di IPA_SMP Tabel 1)
+        if (!rawName || rawName === '-' || /^(no|nomor|nama|total|jumlah)$/i.test(rawName)) {
           continue;
         }
 
@@ -501,7 +436,7 @@ export function parseExcelInventoryWorkbook(
           namaBarang: rawName,
           jenisItemRaw: rawJenis,
           jenisItemMapped,
-          penyimpanan: rawPenyimpanan || `Rak Lab ${labId}`,
+          penyimpanan: rawPenyimpanan && rawPenyimpanan !== '-' ? rawPenyimpanan : `Rak Lab ${labId}`,
           keteranganRaw: rawKeterangan,
           stokExtracted: stokExtracted > 0 ? stokExtracted : 1,
           unit: unit || 'unit',
@@ -514,7 +449,6 @@ export function parseExcelInventoryWorkbook(
           index: sheetResult.stokAwalRows.length - 1,
         });
       } else {
-        // Section 2: Stok Masuk Baru (TA 2026/2027)
         const hasHeaderKeywords =
           /(nama|alat|bahan)/i.test(rowStr) && /(jumlah|stok|masuk|qty|keterangan)/i.test(rowStr);
         if (hasHeaderKeywords && !section2Cols) {
@@ -529,26 +463,22 @@ export function parseExcelInventoryWorkbook(
           section2Cols = detectColumns(['No', 'Nama Alat dan Bahan', 'Jumlah Masuk', 'Penyimpanan', 'Catatan / PIC'], true);
         }
 
-        // Process Section 2 data row
         const rawName = String(row[section2Cols.namaIndex] || '').trim();
-        if (!rawName || /^(no|nomor|nama|total|jumlah)$/i.test(rawName)) {
+        if (!rawName || rawName === '-' || /^(no|nomor|nama|total|jumlah)$/i.test(rawName)) {
           continue;
         }
 
         const rawJumlah = String(row[section2Cols.keteranganIndex] || '').trim();
         const rawPenyimpanan = String(row[section2Cols.penyimpananIndex] || '').trim();
-        const { number: jumlahExtracted } = extractNumberAndUnit(rawJumlah);
+        const { number: jumlahExtracted, unit: unitExtracted } = extractNumberAndUnit(rawJumlah);
 
-        // Extract PIC Name (e.g. 'Ust. Fajar Ramad', 'Usth. Dewi Kartik')
         const specificPicColVal =
           section2Cols.picIndex !== undefined && section2Cols.picIndex !== -1
             ? String(row[section2Cols.picIndex] || '').trim()
             : undefined;
 
-        // Kunci PIC ke 4 Akun Resmi SIMLAB (fallback ke Kepala Lab)
         const picName = extractPicName(rowStr, specificPicColVal);
 
-        // Rule 4: Check if already in database or in Section 1
         const norm = normalizeItemName(rawName);
         const existingInDb = existingItemsMap.get(norm);
         const existingInStokAwal = currentStokAwalMap.has(norm);
@@ -556,19 +486,20 @@ export function parseExcelInventoryWorkbook(
         const isExisting = Boolean(existingInDb || existingInStokAwal);
         const matchedItemId = existingInDb?.id;
 
-        const stokMasukRow: ParsedStokMasukRow = {
+        const stokMasukRow = {
           rowNumber: r + 1,
           sheetName,
           labId,
           namaBarang: rawName,
           jumlahRaw: rawJumlah,
           jumlahExtracted: jumlahExtracted > 0 ? jumlahExtracted : 1,
-          penyimpanan: rawPenyimpanan,
+          unit: unitExtracted || 'unit',
+          penyimpanan: rawPenyimpanan && rawPenyimpanan !== '-' ? rawPenyimpanan : `Rak Lab ${labId}`,
           keterangan: `Stok Masuk Baru (TA 2026/2027) - PIC: ${picName} [${sheetName}]`,
           picName,
           isExisting,
           matchedItemId,
-        };
+        } as ParsedStokMasukRow;
 
         sheetResult.stokMasukRows.push(stokMasukRow);
       }
@@ -586,7 +517,6 @@ export function parseExcelInventoryWorkbook(
     });
   });
 
-  // Kunci ke 4 Akun Resmi Saja secara permanen (tidak ada akun baru yang dibuat)
   summary.detectedPicUsers = OFFICIAL_STAFF_ACCOUNTS.map((acc) => ({
     name: acc.name,
     email: acc.email,
@@ -595,13 +525,12 @@ export function parseExcelInventoryWorkbook(
     assignedLab: acc.assignedLab,
     isNew: false,
   }));
+
   return summary;
 }
 
 /**
- * Generates an official sample Excel file (.xlsx) formatted with multi-sheet
- * and vertical split (Stok Awal 2025/2026 on top, Stok Masuk Baru 2026/2027 on bottom)
- * including realistic PIC entries like 'Ust. Fajar Ramad' and 'Usth. Dewi Kartik'
+ * Generates an official sample Excel file (.xlsx)
  */
 export function generateSampleInventoryExcel(): Uint8Array {
   const wb = XLSX.utils.book_new();
@@ -637,16 +566,13 @@ export function generateSampleInventoryExcel(): Uint8Array {
 
   sheetsConfig.forEach(({ name, title }) => {
     const ws = XLSX.utils.aoa_to_sheet(createSheetData(title));
-
-    // Set column widths for comfortable reading
     ws['!cols'] = [
-      { wch: 6 },  // No
-      { wch: 38 }, // Nama
-      { wch: 18 }, // Jenis Item / Keterangan
-      { wch: 24 }, // Penyimpanan
-      { wch: 48 }, // Keterangan & PIC
+      { wch: 6 },
+      { wch: 38 },
+      { wch: 18 },
+      { wch: 24 },
+      { wch: 48 },
     ];
-
     XLSX.utils.book_append_sheet(wb, ws, name);
   });
 
