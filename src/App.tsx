@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { InventoryProvider, useInventory } from './context/InventoryContext';
 import { Sidebar } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
@@ -25,7 +25,9 @@ import { QRScannerModal } from './components/QRScannerModal';
 import { ItemDetailModal } from './components/ItemDetailModal';
 import { ExcelImportModal } from './components/ExcelImportModal';
 import { LoginScreen } from './components/LoginScreen';
-import { InventoryItem, LabId, TransactionType, LAB_DEFINITIONS } from './types/inventory';
+import { PrintReportHeader } from './components/PrintReportHeader';
+import { ToastContainer } from './components/ToastNotification';
+import { InventoryItem, LabId, TransactionType } from './types/inventory';
 import {
   Download,
   Upload,
@@ -44,8 +46,6 @@ import {
   Gauge,
   X,
 } from 'lucide-react';
-import { PrintReportHeader } from './components/PrintReportHeader';
-import { ToastContainer } from './components/ToastNotification';
 
 const MainAppContent: React.FC = () => {
   const {
@@ -67,6 +67,25 @@ const MainAppContent: React.FC = () => {
     overdueCalibrationsCount,
     dueSoonCalibrationsCount,
   } = useInventory();
+
+  // Sinkronisasi otomatis favicon di tab browser dengan logo / favicon dari Firestore
+  useEffect(() => {
+    const dynamicFavicon =
+      (settings as any)?.faviconUrl ||
+      (settings as any)?.logoUrl ||
+      (settings as any)?.logo_url ||
+      (settings as any)?.favicon;
+
+    if (!dynamicFavicon || typeof dynamicFavicon !== 'string') return;
+
+    let link = document.querySelector("link[rel~='icon']") as HTMLLinkElement | null;
+    if (!link) {
+      link = document.createElement('link');
+      link.rel = 'icon';
+      document.head.appendChild(link);
+    }
+    link.href = dynamicFavicon;
+  }, [settings]);
 
   // Manual Notification Dismissal State (Khusus Admin / Kepala Lab)
   const [dismissedNotifications, setDismissedNotifications] = useState<{
@@ -150,13 +169,14 @@ const MainAppContent: React.FC = () => {
   const [isExcelImportOpen, setIsExcelImportOpen] = useState(false);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [isResetDefaultConfirmOpen, setIsResetDefaultConfirmOpen] = useState(false);
+
   // Global Search Bar state (Universal Real-Time Search in Header)
   const [searchQuery, setSearchQuery] = useState('');
   const [isSearchOpen, setIsSearchOpen] = useState(false);
-  const searchInputRef = React.useRef<HTMLInputElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
 
-  // Keyboard shortcut listener: Ctrl+K / Cmd+K to focus search, Esc to close (Attached once for anti-lag)
-  React.useEffect(() => {
+  // Keyboard shortcut listener: Ctrl+K / Cmd+K to focus search, Esc to close
+  useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) {
         e.preventDefault();
@@ -181,9 +201,9 @@ const MainAppContent: React.FC = () => {
   const [transactionType, setTransactionType] = useState<TransactionType>('IN');
 
   // Import file ref
-  const fileInputRef = React.useRef<HTMLInputElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Global Action Handler when user selects any search result (Menu / Action / Item / Practicum / Student)
+  // Global Action Handler when user selects any search result
   const handleSelectSearchResult = (result: any) => {
     setSearchQuery('');
     setIsSearchOpen(false);
@@ -238,8 +258,6 @@ const MainAppContent: React.FC = () => {
     } else if (result.type === 'ITEM') {
       setActiveTab('inventory');
       setSelectedLabFilter('ALL');
-
-      // Auto-scroll and highlight element with ring-2 ring-teal-500
       setTimeout(() => {
         const el = document.getElementById(`item-row-${result.item.id}`);
         if (el) {
@@ -250,8 +268,6 @@ const MainAppContent: React.FC = () => {
           }, 2200);
         }
       }, 220);
-
-      // Open item detail modal
       handleOpenItemDetail(result.item);
     } else if (result.type === 'PRACTICUM') {
       setActiveTab('practicum');
@@ -367,7 +383,7 @@ const MainAppContent: React.FC = () => {
       {/* Toast Notification Layer */}
       <ToastContainer toasts={toasts} onDismiss={removeToast} />
 
-      {/* SISI KIRI: Sidebar Navigation (Collapsible ~68px / 260px, Deep Navy) */}
+      {/* SISI KIRI: Sidebar Navigation */}
       <Sidebar
         activeTab={activeTab}
         setActiveTab={setActiveTab}
@@ -402,161 +418,170 @@ const MainAppContent: React.FC = () => {
         {/* Scrollable Content Viewport */}
         <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 space-y-6 sm:space-y-7">
           {/* Dynamic Announcement Banner */}
-          {settings.tampilkan_pengumuman && settings.teks_pengumuman && activeTab !== 'settings' && !dismissedNotifications.announcement && (
-            <div
-              className={`no-print rounded-3xl p-5 sm:p-6 border shadow-sm backdrop-blur-md flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-all duration-200 ${
-                settings.tipe_pengumuman === 'warning'
-                  ? 'bg-amber-50/90 border-amber-200/90 text-amber-950'
-                  : settings.tipe_pengumuman === 'success'
-                  ? 'bg-teal-50/90 border-teal-200/90 text-teal-950'
-                  : 'bg-emerald-50/90 border-emerald-200/90 text-emerald-950'
-              }`}
-            >
-              <div className="flex items-start gap-3.5">
-                <div
-                  className={`p-2.5 rounded-2xl shrink-0 mt-0.5 shadow-2xs ${
-                    settings.tipe_pengumuman === 'warning'
-                      ? 'bg-amber-100 text-amber-800'
-                      : settings.tipe_pengumuman === 'success'
-                      ? 'bg-teal-100 text-teal-800'
-                      : 'bg-emerald-100 text-emerald-800'
-                  }`}
-                >
-                  {settings.tipe_pengumuman === 'warning' ? (
-                    <AlertTriangle className="w-5 h-5" />
-                  ) : settings.tipe_pengumuman === 'success' ? (
-                    <CheckCircle2 className="w-5 h-5" />
-                  ) : (
-                    <Megaphone className="w-5 h-5" />
+          {settings.tampilkan_pengumuman &&
+            settings.teks_pengumuman &&
+            activeTab !== 'settings' &&
+            !dismissedNotifications.announcement && (
+              <div
+                className={`no-print rounded-3xl p-5 sm:p-6 border shadow-sm backdrop-blur-md flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-all duration-200 ${
+                  settings.tipe_pengumuman === 'warning'
+                    ? 'bg-amber-50/90 border-amber-200/90 text-amber-950'
+                    : settings.tipe_pengumuman === 'success'
+                    ? 'bg-teal-50/90 border-teal-200/90 text-teal-950'
+                    : 'bg-emerald-50/90 border-emerald-200/90 text-emerald-950'
+                }`}
+              >
+                <div className="flex items-start gap-3.5">
+                  <div
+                    className={`p-2.5 rounded-2xl shrink-0 mt-0.5 shadow-2xs ${
+                      settings.tipe_pengumuman === 'warning'
+                        ? 'bg-amber-100 text-amber-800'
+                        : settings.tipe_pengumuman === 'success'
+                        ? 'bg-teal-100 text-teal-800'
+                        : 'bg-emerald-100 text-emerald-800'
+                    }`}
+                  >
+                    {settings.tipe_pengumuman === 'warning' ? (
+                      <AlertTriangle className="w-5 h-5" />
+                    ) : settings.tipe_pengumuman === 'success' ? (
+                      <CheckCircle2 className="w-5 h-5" />
+                    ) : (
+                      <Megaphone className="w-5 h-5" />
+                    )}
+                  </div>
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-bold text-xs uppercase tracking-wider">
+                        {settings.tipe_pengumuman === 'warning'
+                          ? 'Peringatan Resmi Laboratorium'
+                          : settings.tipe_pengumuman === 'success'
+                          ? 'Pemberitahuan Sistem'
+                          : 'Pengumuman Resmi Laboratorium'}
+                      </span>
+                      <span className="text-[10px] font-mono px-2 py-0.5 bg-white/90 rounded-full border border-slate-200/80 text-slate-700 shadow-2xs font-semibold">
+                        Laboratorium IPA Terpadu SMP dan SMA IT Ar-Rahmah Cendekia
+                      </span>
+                    </div>
+                    <p className="text-xs sm:text-sm leading-relaxed font-medium">
+                      {settings.teks_pengumuman}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
+                  {currentUser?.role === 'KEPALA_LAB' && (
+                    <button
+                      onClick={() => setActiveTab('settings')}
+                      className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-white/90 hover:bg-white text-xs font-bold border border-slate-200/90 shadow-2xs flex items-center gap-1.5 transition-colors cursor-pointer"
+                      title="Ubah pengumuman di panel pengaturan sistem"
+                    >
+                      <Settings className="w-3.5 h-3.5 text-slate-700" />
+                      <span>Ubah Pengumuman</span>
+                    </button>
+                  )}
+
+                  {isHeadOfLab && (
+                    <button
+                      type="button"
+                      onClick={() => handleDismissNotification('announcement')}
+                      className="min-h-[38px] px-3 py-1.5 rounded-xl bg-white/90 hover:bg-rose-50 text-slate-600 hover:text-rose-700 border border-slate-200/90 hover:border-rose-300 shadow-2xs flex items-center gap-1.5 text-xs font-bold transition-all cursor-pointer"
+                      title="Hapus / Tutup notifikasi pengumuman ini (Khusus Admin / Kepala Lab)"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                      <span>Hapus Notifikasi</span>
+                    </button>
                   )}
                 </div>
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-bold text-xs uppercase tracking-wider">
-                      {settings.tipe_pengumuman === 'warning'
-                        ? 'Peringatan Resmi Laboratorium'
-                        : settings.tipe_pengumuman === 'success'
-                        ? 'Pemberitahuan Sistem'
-                        : 'Pengumuman Resmi Laboratorium'}
-                    </span>
-                    <span className="text-[10px] font-mono px-2 py-0.5 bg-white/90 rounded-full border border-slate-200/80 text-slate-700 shadow-2xs font-semibold">
-                      Laboratorium IPA Terpadu SMP dan SMA IT Ar-Rahmah Cendekia
-                    </span>
-                  </div>
-                  <p className="text-xs sm:text-sm leading-relaxed font-medium">
-                    {settings.teks_pengumuman}
-                  </p>
-                </div>
               </div>
-
-              <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
-                {currentUser?.role === 'KEPALA_LAB' && (
-                  <button
-                    onClick={() => setActiveTab('settings')}
-                    className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-white/90 hover:bg-white text-xs font-bold border border-slate-200/90 shadow-2xs flex items-center gap-1.5 transition-colors cursor-pointer"
-                    title="Ubah pengumuman di panel pengaturan sistem"
-                  >
-                    <Settings className="w-3.5 h-3.5 text-slate-700" />
-                    <span>Ubah Pengumuman</span>
-                  </button>
-                )}
-
-                {isHeadOfLab && (
-                  <button
-                    type="button"
-                    onClick={() => handleDismissNotification('announcement')}
-                    className="min-h-[38px] px-3 py-1.5 rounded-xl bg-white/90 hover:bg-rose-50 text-slate-600 hover:text-rose-700 border border-slate-200/90 hover:border-rose-300 shadow-2xs flex items-center gap-1.5 text-xs font-bold transition-all cursor-pointer"
-                    title="Hapus / Tutup notifikasi pengumuman ini (Khusus Admin / Kepala Lab)"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                    <span>Hapus Notifikasi</span>
-                  </button>
-                )}
-              </div>
-            </div>
-          )}
+            )}
 
           {/* Low Stock Warning Banner */}
-          {lowStockItems.length > 0 && activeTab !== 'reports' && activeTab !== 'settings' && !dismissedNotifications.lowStock && (
-            <div className="no-print bg-gradient-to-r from-amber-50/95 via-amber-50/80 to-amber-100/50 backdrop-blur-md border border-amber-300/80 rounded-3xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm">
-              <div className="flex items-center gap-3.5">
-                <div className="p-2.5 bg-amber-100 text-amber-800 rounded-2xl shrink-0 shadow-2xs">
-                  <AlertTriangle className="w-5 h-5" />
+          {lowStockItems.length > 0 &&
+            activeTab !== 'reports' &&
+            activeTab !== 'settings' &&
+            !dismissedNotifications.lowStock && (
+              <div className="no-print bg-gradient-to-r from-amber-50/95 via-amber-50/80 to-amber-100/50 backdrop-blur-md border border-amber-300/80 rounded-3xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm">
+                <div className="flex items-center gap-3.5">
+                  <div className="p-2.5 bg-amber-100 text-amber-800 rounded-2xl shrink-0 shadow-2xs">
+                    <AlertTriangle className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <p className="text-xs sm:text-sm font-bold text-amber-950">
+                      Peringatan: {lowStockItems.length} Barang Mencapai / Di Bawah Ambang Batas Minimum!
+                    </p>
+                    <p className="text-[11px] sm:text-xs text-amber-800 mt-0.5">
+                      Segera lakukan restock atau pengadaan untuk kelancaran praktikum santri SMP dan SMA IT Ar-Rahmah Cendekia.
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <p className="text-xs sm:text-sm font-bold text-amber-950">
-                    Peringatan: {lowStockItems.length} Barang Mencapai / Di Bawah Ambang Batas Minimum!
-                  </p>
-                  <p className="text-[11px] sm:text-xs text-amber-800 mt-0.5">
-                    Segera lakukan restock atau pengadaan untuk kelancaran praktikum santri SMP dan SMA IT Ar-Rahmah Cendekia.
-                  </p>
-                </div>
-              </div>
-              <div className="flex items-center gap-2 self-start sm:self-auto shrink-0">
-                <button
-                  onClick={() => setIsLowStockModalOpen(true)}
-                  className="min-h-[40px] px-4 py-2 bg-amber-800 hover:bg-amber-900 text-white text-xs font-bold rounded-xl transition-all shadow-xs whitespace-nowrap hover:-translate-y-0.5 cursor-pointer"
-                >
-                  Kelola Ambang Batas & Restock →
-                </button>
-                {isHeadOfLab && (
+                <div className="flex items-center gap-2 self-start sm:self-auto shrink-0">
                   <button
-                    type="button"
-                    onClick={() => handleDismissNotification('lowStock')}
-                    className="min-h-[40px] px-3 py-2 bg-white/90 hover:bg-rose-50 text-amber-950 hover:text-rose-700 border border-amber-300/80 hover:border-rose-300 text-xs font-bold rounded-xl transition-all shadow-2xs flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-                    title="Hapus / Tutup notifikasi stok minimum ini (Khusus Admin / Kepala Lab)"
+                    onClick={() => setIsLowStockModalOpen(true)}
+                    className="min-h-[40px] px-4 py-2 bg-amber-800 hover:bg-amber-900 text-white text-xs font-bold rounded-xl transition-all shadow-xs whitespace-nowrap hover:-translate-y-0.5 cursor-pointer"
                   >
-                    <X className="w-3.5 h-3.5" />
-                    <span>Hapus Notifikasi</span>
+                    Kelola Ambang Batas & Restock →
                   </button>
-                )}
+                  {isHeadOfLab && (
+                    <button
+                      type="button"
+                      onClick={() => handleDismissNotification('lowStock')}
+                      className="min-h-[40px] px-3 py-2 bg-white/90 hover:bg-rose-50 text-amber-950 hover:text-rose-700 border border-amber-300/80 hover:border-rose-300 text-xs font-bold rounded-xl transition-all shadow-2xs flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                      title="Hapus / Tutup notifikasi stok minimum ini (Khusus Admin / Kepala Lab)"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                      <span>Hapus Notifikasi</span>
+                    </button>
+                  )}
+                </div>
               </div>
-            </div>
-          )}
+            )}
 
           {/* Automatic Calibration Reminder Banner */}
-          {dueCalibrations.length > 0 && activeTab !== 'reports' && activeTab !== 'settings' && !dismissedNotifications.calibration && (
-            <div className="no-print bg-gradient-to-r from-rose-50/95 via-amber-50/90 to-amber-100/60 backdrop-blur-md border border-rose-300/80 rounded-3xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm">
-              <div className="flex items-center gap-3.5">
-                <div className="p-2.5 bg-rose-100 text-rose-800 rounded-2xl shrink-0 shadow-2xs">
-                  <Gauge className="w-5 h-5 text-rose-700" />
-                </div>
-                <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <p className="text-xs sm:text-sm font-bold text-rose-950">
-                      Pengingat Kalibrasi: {dueCalibrations.length} Alat Ukur & Sensor Memerlukan Kalibrasi Berkala!
-                    </p>
-                    <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-rose-200/80 text-rose-900 border border-rose-300">
-                      {overdueCalibrationsCount} Kadaluarsa · {dueSoonCalibrationsCount} Mendekati Batas
-                    </span>
+          {dueCalibrations.length > 0 &&
+            activeTab !== 'reports' &&
+            activeTab !== 'settings' &&
+            !dismissedNotifications.calibration && (
+              <div className="no-print bg-gradient-to-r from-rose-50/95 via-amber-50/90 to-amber-100/60 backdrop-blur-md border border-rose-300/80 rounded-3xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm">
+                <div className="flex items-center gap-3.5">
+                  <div className="p-2.5 bg-rose-100 text-rose-800 rounded-2xl shrink-0 shadow-2xs">
+                    <Gauge className="w-5 h-5 text-rose-700" />
                   </div>
-                  <p className="text-[11px] sm:text-xs text-rose-900/80 mt-0.5">
-                    Pastikan timbangan digital, pH meter, sensor pirometer, dan instrumen presisi terkalibrasi untuk menjamin akurasi data praktikum santri.
-                  </p>
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="text-xs sm:text-sm font-bold text-rose-950">
+                        Pengingat Kalibrasi: {dueCalibrations.length} Alat Ukur & Sensor Memerlukan Kalibrasi Berkala!
+                      </p>
+                      <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-rose-200/80 text-rose-900 border border-rose-300">
+                        {overdueCalibrationsCount} Kadaluarsa · {dueSoonCalibrationsCount} Mendekati Batas
+                      </span>
+                    </div>
+                    <p className="text-[11px] sm:text-xs text-rose-900/80 mt-0.5">
+                      Pastikan timbangan digital, pH meter, sensor pirometer, dan instrumen presisi terkalibrasi untuk menjamin akurasi data praktikum santri.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 self-start sm:self-auto shrink-0">
+                  <button
+                    onClick={() => setActiveTab('calibration')}
+                    className="min-h-[40px] px-4 py-2 bg-gradient-to-r from-rose-700 to-amber-700 hover:from-rose-800 hover:to-amber-800 text-white text-xs font-bold rounded-xl transition-all shadow-xs whitespace-nowrap hover:-translate-y-0.5 flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Gauge className="w-3.5 h-3.5" />
+                    <span>Buka Modul Kalibrasi Alat →</span>
+                  </button>
+                  {isHeadOfLab && (
+                    <button
+                      type="button"
+                      onClick={() => handleDismissNotification('calibration')}
+                      className="min-h-[40px] px-3 py-2 bg-white/90 hover:bg-rose-50 text-rose-950 hover:text-rose-700 border border-rose-300/80 hover:border-rose-300 text-xs font-bold rounded-xl transition-all shadow-2xs flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                      title="Hapus / Tutup pengingat kalibrasi ini (Khusus Admin / Kepala Lab)"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                      <span>Hapus Notifikasi</span>
+                    </button>
+                  )}
                 </div>
               </div>
-              <div className="flex items-center gap-2 self-start sm:self-auto shrink-0">
-                <button
-                  onClick={() => setActiveTab('calibration')}
-                  className="min-h-[40px] px-4 py-2 bg-gradient-to-r from-rose-700 to-amber-700 hover:from-rose-800 hover:to-amber-800 text-white text-xs font-bold rounded-xl transition-all shadow-xs whitespace-nowrap hover:-translate-y-0.5 flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Gauge className="w-3.5 h-3.5" />
-                  <span>Buka Modul Kalibrasi Alat →</span>
-                </button>
-                {isHeadOfLab && (
-                  <button
-                    type="button"
-                    onClick={() => handleDismissNotification('calibration')}
-                    className="min-h-[40px] px-3 py-2 bg-white/90 hover:bg-rose-50 text-rose-950 hover:text-rose-700 border border-rose-300/80 hover:border-rose-300 text-xs font-bold rounded-xl transition-all shadow-2xs flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-                    title="Hapus / Tutup pengingat kalibrasi ini (Khusus Admin / Kepala Lab)"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                    <span>Hapus Notifikasi</span>
-                  </button>
-                )}
-              </div>
-            </div>
-          )}
+            )}
 
           {/* Tombol Pulihkan Notifikasi bagi Admin jika ada kartu yang ditutup */}
           {isHeadOfLab &&
@@ -570,7 +595,9 @@ const MainAppContent: React.FC = () => {
                     setDismissedNotifications({});
                     try {
                       sessionStorage.removeItem('simlab_dismissed_notifications');
-                    } catch {}
+                    } catch {
+                      // ignore
+                    }
                     showToast({
                       type: 'info',
                       title: 'Notifikasi Dipulihkan',
@@ -588,7 +615,6 @@ const MainAppContent: React.FC = () => {
           {/* 1. Dashboard View */}
           {activeTab === 'dashboard' && (
             <div className="space-y-6 sm:space-y-7">
-              {/* Official Printable Report Header for Dashboard */}
               <PrintReportHeader
                 title="Ringkasan Eksekutif & Statistik Inventaris Laboratorium"
                 subtitle={`Laporan Posisi Stok, Nilai Aset Alat Praktikum & Rekapitulasi Mutasi Laboratorium IPA Terpadu SMP dan SMA IT Ar-Rahmah Cendekia TA ${settings.tahun_ajaran || '2025/2026'}`}
@@ -699,19 +725,12 @@ const MainAppContent: React.FC = () => {
                 </div>
               </div>
 
-              {/* Banner Slideshow / Video Showcase Laboratorium IPA Terpadu */}
               <LabBannerSlideshow />
-
-              {/* Stats Highlight Component */}
               <StatsHighlights
                 onSelectLabFilter={handleSelectLabFromDashboard}
                 onOpenLowStockModal={() => setIsLowStockModalOpen(true)}
               />
-
-              {/* Visual Recharts: Distribusi Barang per Kategori Laboratorium (Fisika, Kimia, Biologi) */}
               <LabDistributionChart onSelectLabFilter={handleSelectLabFromDashboard} />
-
-              {/* Visual Recharts Trends Dashboard */}
               <MonthlyTrendsChart />
 
               {/* Quick Preview of Recent Transactions & Critical Items */}
@@ -818,10 +837,10 @@ const MainAppContent: React.FC = () => {
             </div>
           )}
 
-          {/* 2. Laboratory Management (Ruang Kerja Lab & Sinkronisasi) */}
+          {/* 2. Laboratory Management */}
           {activeTab === 'sync' && <SyncMatrix onOpenTransfer={handleOpenTransfer} />}
 
-          {/* 3. Stock Inventory (Katalog Barang) */}
+          {/* 3. Stock Inventory */}
           {activeTab === 'inventory' && (
             <InventoryTable
               selectedLab={selectedLabFilter}
@@ -836,7 +855,7 @@ const MainAppContent: React.FC = () => {
             />
           )}
 
-          {/* 3b. Mutasi Barang (Accessible via button or history) */}
+          {/* 3b. Mutasi Barang */}
           {activeTab === 'transactions' && (
             <TransactionHistory
               onOpenNewTransaction={() => {
@@ -850,26 +869,24 @@ const MainAppContent: React.FC = () => {
           {/* 3c. Peminjaman & Pengembalian Alat Praktikum */}
           {activeTab === 'loans' && <ToolLoanManagement />}
 
-          {/* 3d. Kalibrasi Alat Presisi & Sensor Sensitif Laboratorium */}
+          {/* 3d. Kalibrasi Alat Presisi */}
           {activeTab === 'calibration' && <ToolCalibrationManagement />}
 
-          {/* 4. Schedule & Practicum (Jadwal & Jurnal Praktikum Guru) */}
+          {/* 4. Schedule & Practicum */}
           {activeTab === 'practicum' && <LabActivityReport />}
 
-          {/* 4b. Rekap E-Raport (Matriks Nilai Rapor Terintegrasi Judul Percobaan) */}
+          {/* 4b. Rekap E-Raport */}
           {activeTab === 'eraport' && <ERaportRecap />}
 
-          {/* 5. Student & Class Records (Data Siswa & Rombel) */}
+          {/* 5. Student & Class Records */}
           {activeTab === 'students' && <StudentClassRecords />}
 
-          {/* 6. Reports (Laporan Resmi & Berita Acara PDF) */}
+          {/* 6. Reports */}
           {activeTab === 'reports' && <PeriodicReports />}
 
-          {/* 7. User Management & Otoritas (Pengaturan Sistem) */}
+          {/* 7. User Management & Pengaturan Sistem */}
           {activeTab === 'settings' && (
-            <SettingsPanel
-              onNavigateToDashboard={() => setActiveTab('dashboard')}
-            />
+            <SettingsPanel onNavigateToDashboard={() => setActiveTab('dashboard')} />
           )}
 
           {/* Quiet Footer with Backup & Recovery tools */}
@@ -947,32 +964,27 @@ const MainAppContent: React.FC = () => {
         onClose={() => setIsLowStockModalOpen(false)}
         onQuickRestock={(item) => handleQuickTransaction(item, 'IN')}
       />
-
       <TransactionModal
         isOpen={isTransactionModalOpen}
         onClose={() => setIsTransactionModalOpen(false)}
         selectedItem={modalItem}
         defaultType={transactionType}
       />
-
       <ItemModal
         isOpen={isItemModalOpen}
         onClose={() => setIsItemModalOpen(false)}
         editingItem={modalItem}
       />
-
       <TransferModal
         isOpen={isTransferModalOpen}
         onClose={() => setIsTransferModalOpen(false)}
         selectedItem={modalItem}
       />
-
       <QRScannerModal
         isOpen={isQRScannerOpen}
         onClose={() => setIsQRScannerOpen(false)}
         onItemFound={handleItemFoundFromScan}
       />
-
       <ItemDetailModal
         isOpen={isItemDetailModalOpen}
         onClose={() => setIsItemDetailModalOpen(false)}
@@ -981,13 +993,11 @@ const MainAppContent: React.FC = () => {
         onOpenTransfer={handleOpenTransfer}
         onOpenEditItem={handleOpenEditItem}
       />
-
       <ExcelImportModal
         isOpen={isExcelImportOpen}
         onClose={() => setIsExcelImportOpen(false)}
         onSuccessNavigate={(tab) => setActiveTab(tab)}
       />
-
       <UserProfileModal
         isOpen={isProfileModalOpen}
         onClose={() => setIsProfileModalOpen(false)}
