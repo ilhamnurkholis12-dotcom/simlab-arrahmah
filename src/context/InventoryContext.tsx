@@ -3378,6 +3378,14 @@ const switchUserRole = (accountId: string) => {
       });
     });
 
+    if (isCleanReset && items.length > 0) {
+      items.forEach((oldItem) => {
+        deleteItemFromFirestore(oldItem.code || oldItem.id).catch((err) =>
+          handleFirestoreError(err, 'Hapus Item Lama (Clean Reset)')
+        );
+      });
+    }
+
     setItems(updatedItems);
     setTransactions(newTransactions);
 
@@ -3386,6 +3394,12 @@ const switchUserRole = (accountId: string) => {
         handleFirestoreError(err, 'Batch Upload Import Excel')
       );
     }
+
+    newTransactions.forEach((tx) => {
+      upsertTransactionInFirestore(tx).catch((err) =>
+        handleFirestoreError(err, 'Simpan Transaksi Import Excel')
+      );
+    });
 
     return execResult;
   };
