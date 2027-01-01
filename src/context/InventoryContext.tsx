@@ -671,28 +671,28 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   // Real-time listener Cloud Firestore (Otomatis sinkron di semua perangkat)
   useEffect(() => {
     const unsubItems = subscribeCollection<InventoryItem>(COLLECTIONS.ITEMS, (remoteItems) => {
-      if (remoteItems.length > 0) setItems(remoteItems);
+      setItems(remoteItems);
     });
     const unsubTransactions = subscribeCollection<StockTransaction>(COLLECTIONS.TRANSACTIONS, (remoteTrx) => {
-      if (remoteTrx.length > 0) setTransactions(remoteTrx);
+      setTransactions(remoteTrx);
     });
     const unsubLoans = subscribeCollection<ToolLoanRecord>(COLLECTIONS.LOANS, (remoteLoans) => {
-      if (remoteLoans.length > 0) setLoans(remoteLoans);
+      setLoans(remoteLoans);
     });
     const unsubActivities = subscribeCollection<LabActivityRecord>(COLLECTIONS.ACTIVITIES, (remoteActivities) => {
-      if (remoteActivities.length > 0) setLabActivities(remoteActivities);
+      setLabActivities(remoteActivities);
     });
     const unsubStudents = subscribeCollection<LabStudent>(COLLECTIONS.STUDENTS, (remoteStudents) => {
-      if (remoteStudents.length > 0) setStudents(remoteStudents);
+      setStudents(remoteStudents);
     });
     const unsubClasses = subscribeCollection<LabClass>(COLLECTIONS.CLASSES, (remoteClasses) => {
-      if (remoteClasses.length > 0) setClasses(remoteClasses);
+      setClasses(remoteClasses);
     });
     const unsubUsers = subscribeCollection<UserAccount>(COLLECTIONS.USERS, (remoteUsers) => {
       if (remoteUsers.length > 0) setAccounts(remoteUsers);
     });
     const unsubCalibrations = subscribeCollection<CalibrationRecord>(COLLECTIONS.CALIBRATIONS, (remoteCals) => {
-      if (remoteCals.length > 0) setCalibrations(remoteCals);
+      setCalibrations(remoteCals);
     });
 
     return () => {
