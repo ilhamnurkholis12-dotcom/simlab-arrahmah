@@ -69,7 +69,7 @@ import {
   deleteUserFromFirestore,
   upsertCalibrationInFirestore,
   deleteCalibrationFromFirestore,
-  upsertConfigInFirestore
+  upsertConfigInFirestore,
 } from '../services/firebaseService';
 import {
   LabBannerItem,
@@ -99,6 +99,10 @@ const normalizeGender = (gender?: string | null): 'L' | 'P' => {
   return 'L';
 };
 
+// Strict per-lab key: barang bernama sama di sheet berbeda selalu dipisahkan per laboratorium
+const getLabItemKey = (labId: LabId | 'ALL', name: string): string =>
+  `${labId}::${normalizeItemName(name)}`;
+
 interface InventoryContextType {
   // Toast Notification System (Non-intrusive User Feedback & ACL)
   toasts: ToastMessage[];
@@ -118,7 +122,9 @@ interface InventoryContextType {
 
   // Peminjaman & Pengembalian Alat Praktikum serta Laporan Pecah / Rusak
   loans: ToolLoanRecord[];
-  addToolLoan: (loanData: Omit<ToolLoanRecord, 'id' | 'code' | 'createdAt'>) => { success: boolean; message: string; record?: ToolLoanRecord };
+  addToolLoan: (
+    loanData: Omit<ToolLoanRecord, 'id' | 'code' | 'createdAt'>
+  ) => { success: boolean; message: string; record?: ToolLoanRecord };
   returnToolLoan: (
     loanId: string,
     returnData: {
@@ -190,8 +196,8 @@ interface InventoryContextType {
   login: (email: string, password?: string) => boolean;
   logout: () => void;
   switchUserRole: (roleId: string) => void;
-  
-  // User Accounts Management (Restricted strictly to user with email 'Ilham.nurkholis114@guru.sma.belajar.id')
+
+  // User Accounts Management (Restricted strictly to 'Ilham.nurkholis114@guru.sma.belajar.id')
   canManageUsers: boolean;
   isHeadOfLab: boolean;
   addUserAccount: (data: {
@@ -207,16 +213,24 @@ interface InventoryContextType {
   }) => { success: boolean; message: string; account?: UserAccount };
   updateUserAccount: (id: string, updates: Partial<UserAccount>) => { success: boolean; message: string };
   deleteUserAccount: (id: string) => { success: boolean; message: string };
-  resetUserPassword: (id: string, newPassword?: string) => { success: boolean; message: string; generatedPassword?: string };
-  
+  resetUserPassword: (
+    id: string,
+    newPassword?: string
+  ) => { success: boolean; message: string; generatedPassword?: string };
+
   // Inventory actions
-  addItem: (item: Omit<InventoryItem, 'id' | 'currentTotalStock' | 'totalIn' | 'totalOut' | 'lastUpdated'>) => void;
+  addItem: (
+    item: Omit<InventoryItem, 'id' | 'currentTotalStock' | 'totalIn' | 'totalOut' | 'lastUpdated'>
+  ) => void;
   updateItem: (id: string, updates: Partial<InventoryItem>) => void;
   deleteItem: (id: string) => void;
   batchDeleteItems: (ids: string[]) => { success: boolean; count: number; message: string };
-  batchAssignItemsToLab: (ids: string[], targetLab: LabId | 'ALL') => { success: boolean; count: number; message: string };
+  batchAssignItemsToLab: (
+    ids: string[],
+    targetLab: LabId | 'ALL'
+  ) => { success: boolean; count: number; message: string };
   updateMinStockThreshold: (id: string, newThreshold: number) => void;
-  
+
   // Transactions
   addTransaction: (tx: {
     itemId: string;
@@ -231,7 +245,7 @@ interface InventoryContextType {
     conditionStatus: 'Baik' | 'Rusak Ringan' | 'Rusak Berat';
     notes?: string;
   }) => { success: boolean; message: string };
-  
+
   // Stock Transfer between labs
   transferStock: (
     itemId: string,
@@ -249,7 +263,10 @@ interface InventoryContextType {
   clearAllInventoryAndLogs: () => void;
   exportDatabaseJson: () => void;
   importDatabaseJson: (jsonString: string) => boolean;
-  importExcelData: (summary: ExcelImportSummary, options?: { cleanReset?: boolean }) => ExcelImportExecutionResult;
+  importExcelData: (
+    summary: ExcelImportSummary,
+    options?: { cleanReset?: boolean }
+  ) => ExcelImportExecutionResult;
 
   // Modul Buku Kendali Praktikum & Berita Acara Guru (2026)
   classes: LabClass[];
@@ -270,11 +287,29 @@ interface InventoryContextType {
   // Fitur Administrasi Praktikum Khusus KEPALA_LAB (2026)
   resetLabActivitiesByCluster: (lab: LabId, classId: number) => { success: boolean; message: string };
   wipeOutAllLabActivities: () => { success: boolean; message: string };
-  addLabClass: (nama_kelas: string, tahun_ajaran: string, unit?: SchoolUnit) => { success: boolean; message: string; newClass?: LabClass };
-  addLabStudent: (kelas_id: number, nama_siswa: string, nisn?: string) => { success: boolean; message: string; newStudent?: LabStudent };
-  importStudentsFromExcel: (kelas_id: number, studentsList: Array<{ nama_siswa: string; nisn?: string; gender?: string; status?: string }>) => { success: boolean; message: string; count: number };
-  updateLabStudent: (id: number | string, updates: { nama_siswa?: string; nisn?: string; status?: StudentStatus; status_keterangan?: string }) => { success: boolean; message: string };
-  updateStudentStatus: (id: number | string, status: StudentStatus, keterangan?: string) => { success: boolean; message: string };
+  addLabClass: (
+    nama_kelas: string,
+    tahun_ajaran: string,
+    unit?: SchoolUnit
+  ) => { success: boolean; message: string; newClass?: LabClass };
+  addLabStudent: (
+    kelas_id: number,
+    nama_siswa: string,
+    nisn?: string
+  ) => { success: boolean; message: string; newStudent?: LabStudent };
+  importStudentsFromExcel: (
+    kelas_id: number,
+    studentsList: Array<{ nama_siswa: string; nisn?: string; gender?: string; status?: string }>
+  ) => { success: boolean; message: string; count: number };
+  updateLabStudent: (
+    id: number | string,
+    updates: { nama_siswa?: string; nisn?: string; status?: StudentStatus; status_keterangan?: string }
+  ) => { success: boolean; message: string };
+  updateStudentStatus: (
+    id: number | string,
+    status: StudentStatus,
+    keterangan?: string
+  ) => { success: boolean; message: string };
   deleteLabStudent: (id: number | string) => { success: boolean; message: string };
   deleteLabClass: (classId: number | string) => { success: boolean; message: string };
   importMultiClassStudents: (
@@ -379,21 +414,21 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   });
 
   const updateSlides = useCallback((newSlides: LabBannerItem[]) => {
-  const normalizedList = newSlides.map((s) => ({
-    ...s,
-    url: normalizeMediaUrl(s.url),
-    posterUrl: s.posterUrl ? normalizeMediaUrl(s.posterUrl) : s.posterUrl,
-  }));
-  setSlides(normalizedList);
-  try {
-    localStorage.setItem('simlab_custom_banners_v1', JSON.stringify(normalizedList));
-  } catch {
-    // ignore
-  }
-  upsertConfigInFirestore('slides', { id: 'slides', items: normalizedList }).catch((err) =>
-    console.error('[Firestore Error - Simpan Slideshow Media]', err)
-  );
-}, []);
+    const normalizedList = newSlides.map((s) => ({
+      ...s,
+      url: normalizeMediaUrl(s.url),
+      posterUrl: s.posterUrl ? normalizeMediaUrl(s.posterUrl) : s.posterUrl,
+    }));
+    setSlides(normalizedList);
+    try {
+      localStorage.setItem('simlab_custom_banners_v1', JSON.stringify(normalizedList));
+    } catch {
+      // ignore
+    }
+    upsertConfigInFirestore('slides', { id: 'slides', items: normalizedList }).catch((err) =>
+      console.error('[Firestore Error - Simpan Slideshow Media]', err)
+    );
+  }, []);
 
   // Toast notifications state (max 4 concurrent floating alerts)
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
@@ -587,17 +622,17 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   }, [settings]);
 
   const updateSettings = (newSettings: Partial<PengaturanSistem>) => {
-  const next = {
-    ...settings,
-    ...newSettings,
-    updated_at: new Date().toISOString().replace('T', ' ').substring(0, 19),
-    updated_by: currentUser?.name || 'Administrator',
+    const next = {
+      ...settings,
+      ...newSettings,
+      updated_at: new Date().toISOString().replace('T', ' ').substring(0, 19),
+      updated_by: currentUser?.name || 'Administrator',
+    };
+    setSettings(next);
+    upsertConfigInFirestore('settings', { ...next, id: 'settings' }).catch((err) =>
+      handleFirestoreError(err, 'Simpan Pengaturan & Logo')
+    );
   };
-  setSettings(next);
-  upsertConfigInFirestore('settings', { ...next, id: 'settings' }).catch((err) =>
-    handleFirestoreError(err, 'Simpan Pengaturan & Logo')
-  );
-};
 
   const resetSettingsToDefault = () => {
     setSettings(DEFAULT_PENGATURAN_SISTEM);
@@ -629,12 +664,12 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   }, [kopConfig]);
 
   const updateKopConfig = (updates: Partial<KopBeritaAcaraConfig>) => {
-  const next = { ...kopConfig, ...updates };
-  setKopConfig(next);
-  upsertConfigInFirestore('kop_config', { id: 'kop_config', ...next }).catch((err) =>
-    handleFirestoreError(err, 'Simpan KOP & Logo Berita Acara')
-  );
-};
+    const next = { ...kopConfig, ...updates };
+    setKopConfig(next);
+    upsertConfigInFirestore('kop_config', { id: 'kop_config', ...next }).catch((err) =>
+      handleFirestoreError(err, 'Simpan KOP & Logo Berita Acara')
+    );
+  };
 
   const resetKopConfigToDefault = () => {
     setKopConfig(DEFAULT_KOP_CONFIG);
@@ -700,43 +735,55 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     const unsubItems = subscribeCollection<InventoryItem>(COLLECTIONS.ITEMS, (remoteItems) => {
       setItems(remoteItems);
     });
-    const unsubTransactions = subscribeCollection<StockTransaction>(COLLECTIONS.TRANSACTIONS, (remoteTrx) => {
-      setTransactions(remoteTrx);
-    });
+    const unsubTransactions = subscribeCollection<StockTransaction>(
+      COLLECTIONS.TRANSACTIONS,
+      (remoteTrx) => {
+        setTransactions(remoteTrx);
+      }
+    );
     const unsubLoans = subscribeCollection<ToolLoanRecord>(COLLECTIONS.LOANS, (remoteLoans) => {
       setLoans(remoteLoans);
     });
-    const unsubActivities = subscribeCollection<LabActivityRecord>(COLLECTIONS.ACTIVITIES, (remoteActivities) => {
-      setLabActivities(remoteActivities);
-    });
-    const unsubStudents = subscribeCollection<LabStudent>(COLLECTIONS.STUDENTS, (remoteStudents) => {
-      setStudents(remoteStudents);
-    });
+    const unsubActivities = subscribeCollection<LabActivityRecord>(
+      COLLECTIONS.ACTIVITIES,
+      (remoteActivities) => {
+        setLabActivities(remoteActivities);
+      }
+    );
+    const unsubStudents = subscribeCollection<LabStudent>(
+      COLLECTIONS.STUDENTS,
+      (remoteStudents) => {
+        setStudents(remoteStudents);
+      }
+    );
     const unsubClasses = subscribeCollection<LabClass>(COLLECTIONS.CLASSES, (remoteClasses) => {
       setClasses(remoteClasses);
     });
     const unsubUsers = subscribeCollection<UserAccount>(COLLECTIONS.USERS, (remoteUsers) => {
       if (remoteUsers.length > 0) setAccounts(remoteUsers);
     });
-    const unsubCalibrations = subscribeCollection<CalibrationRecord>(COLLECTIONS.CALIBRATIONS, (remoteCals) => {
-      setCalibrations(remoteCals);
-    });
-    const unsubConfig = subscribeCollection<{ id?: string; [key: string]: any }>(
-  COLLECTIONS.CONFIG,
-  (docs) => {
-    docs.forEach((d) => {
-      if (d.id === 'settings') {
-        const { id, ...rest } = d;
-        setSettings((prev) => ({ ...prev, ...rest }));
-      } else if (d.id === 'kop_config') {
-        const { id, ...rest } = d;
-        setKopConfig((prev) => ({ ...prev, ...rest }));
-      } else if (d.id === 'slides' && Array.isArray(d.items)) {
-        setSlides(d.items);
+    const unsubCalibrations = subscribeCollection<CalibrationRecord>(
+      COLLECTIONS.CALIBRATIONS,
+      (remoteCals) => {
+        setCalibrations(remoteCals);
       }
-    });
-  }
-);
+    );
+    const unsubConfig = subscribeCollection<{ id?: string; [key: string]: any }>(
+      COLLECTIONS.CONFIG,
+      (docs) => {
+        docs.forEach((d) => {
+          if (d.id === 'settings') {
+            const { id, ...rest } = d;
+            setSettings((prev) => ({ ...prev, ...rest }));
+          } else if (d.id === 'kop_config') {
+            const { id, ...rest } = d;
+            setKopConfig((prev) => ({ ...prev, ...rest }));
+          } else if (d.id === 'slides' && Array.isArray(d.items)) {
+            setSlides(d.items);
+          }
+        });
+      }
+    );
 
     return () => {
       unsubItems();
@@ -756,7 +803,8 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     if (!currentUser) return false;
     if (
       currentUser.role === 'KEPALA_LAB' ||
-      (currentUser.email || '').toLowerCase().trim() === AUTHORIZED_HEAD_OF_LAB_EMAIL.toLowerCase().trim() ||
+      (currentUser.email || '').toLowerCase().trim() ===
+        AUTHORIZED_HEAD_OF_LAB_EMAIL.toLowerCase().trim() ||
       currentUser.assignedLab === 'ALL'
     ) {
       return true;
@@ -770,7 +818,8 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   ): { success: boolean; message: string; record?: LabActivityRecord } => {
     try {
       if (!canEditLab(activityData.laboratorium)) {
-        const errMsg = 'Akses Ditolak: Anda tidak memiliki otoritas untuk mengubah data laboratorium ini.';
+        const errMsg =
+          'Akses Ditolak: Anda tidak memiliki otoritas untuk mengubah data laboratorium ini.';
         showToast({
           type: 'error',
           title: 'Akses Ditolak (Sistem ACL)',
@@ -836,8 +885,7 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         nama_absen: namaAbsen,
         rekap_nilai_json: scoresJson,
         catatan_kejadian: activityData.catatan_kejadian || '',
-        guru_id:
-          activityData.guru_id || (currentUser?.id ? Number(currentUser.id) || 1 : 1),
+        guru_id: activityData.guru_id || (currentUser?.id ? Number(currentUser.id) || 1 : 1),
         nama_guru: activityData.nama_guru || currentUser?.name || 'Guru Laboran Resmi',
         created_at: new Date().toISOString().replace('T', ' ').substring(0, 19),
       };
@@ -858,7 +906,9 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       showToast({
         type: 'success',
         title: 'Jurnal Praktikum Disimpan',
-        message: `Jurnal "${newRecord.judul_percobaan}" (${LAB_DEFINITIONS[newRecord.laboratorium]?.shortName || newRecord.laboratorium}) berhasil tersimpan ke database.`,
+        message: `Jurnal "${newRecord.judul_percobaan}" (${
+          LAB_DEFINITIONS[newRecord.laboratorium]?.shortName || newRecord.laboratorium
+        }) berhasil tersimpan ke database.`,
         duration: 4500,
       });
 
@@ -894,7 +944,8 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
       const targetLab = updates.laboratorium || existing.laboratorium;
       if (!canEditLab(targetLab)) {
-        const errMsg = 'Akses Ditolak: Anda tidak memiliki otoritas untuk mengubah data laboratorium ini.';
+        const errMsg =
+          'Akses Ditolak: Anda tidak memiliki otoritas untuk mengubah data laboratorium ini.';
         showToast({
           type: 'error',
           title: 'Akses Ditolak (Sistem ACL)',
@@ -940,13 +991,18 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         tanggal_kegiatan: updates.tanggal_kegiatan || existing.tanggal_kegiatan,
         laboratorium: targetLab,
         kelas_id: updates.kelas_id !== undefined ? updates.kelas_id : existing.kelas_id,
-        judul_percobaan: updates.judul_percobaan !== undefined ? updates.judul_percobaan : existing.judul_percobaan,
-        materi_pokok: updates.materi_pokok !== undefined ? updates.materi_pokok : existing.materi_pokok,
+        judul_percobaan:
+          updates.judul_percobaan !== undefined ? updates.judul_percobaan : existing.judul_percobaan,
+        materi_pokok:
+          updates.materi_pokok !== undefined ? updates.materi_pokok : existing.materi_pokok,
         jumlah_hadir: jumlahHadir,
         jumlah_absen: jumlahAbsen,
         nama_absen: namaAbsen,
         rekap_nilai_json: scoresJson,
-        catatan_kejadian: updates.catatan_kejadian !== undefined ? updates.catatan_kejadian : existing.catatan_kejadian,
+        catatan_kejadian:
+          updates.catatan_kejadian !== undefined
+            ? updates.catatan_kejadian
+            : existing.catatan_kejadian,
       };
 
       const nextActivities = labActivities.map((a) => (a.id === id ? updatedRecord : a));
@@ -965,7 +1021,9 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       showToast({
         type: 'success',
         title: 'Perubahan Jurnal Disimpan',
-        message: `Jurnal "${updatedRecord.judul_percobaan}" (${LAB_DEFINITIONS[updatedRecord.laboratorium]?.shortName || updatedRecord.laboratorium}) berhasil diperbarui.`,
+        message: `Jurnal "${updatedRecord.judul_percobaan}" (${
+          LAB_DEFINITIONS[updatedRecord.laboratorium]?.shortName || updatedRecord.laboratorium
+        }) berhasil diperbarui.`,
         duration: 4500,
       });
 
@@ -997,7 +1055,8 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       }
 
       if (!canEditLab(existing.laboratorium)) {
-        const errMsg = 'Akses Ditolak: Anda tidak memiliki otoritas untuk menghapus data laboratorium ini.';
+        const errMsg =
+          'Akses Ditolak: Anda tidak memiliki otoritas untuk menghapus data laboratorium ini.';
         showToast({
           type: 'error',
           title: 'Akses Ditolak (Sistem ACL)',
@@ -1045,8 +1104,13 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     lab: LabId,
     classId: number
   ): { success: boolean; message: string } => {
-    if (!canManageUsers && currentUser?.role !== 'KEPALA_LAB' && currentUser?.assignedLab !== 'ALL') {
-      const errMsg = 'Akses Ditolak: Hanya Kepala Laboratorium (Admin) yang berhak mereset riwayat klaster praktikum.';
+    if (
+      !canManageUsers &&
+      currentUser?.role !== 'KEPALA_LAB' &&
+      currentUser?.assignedLab !== 'ALL'
+    ) {
+      const errMsg =
+        'Akses Ditolak: Hanya Kepala Laboratorium (Admin) yang berhak mereset riwayat klaster praktikum.';
       showToast({ type: 'error', title: 'Akses Ditolak (ACL)', message: errMsg, duration: 5000 });
       return { success: false, message: errMsg };
     }
@@ -1067,7 +1131,9 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       )
     );
 
-    const msg = `Berhasil mereset klaster ${LAB_DEFINITIONS[lab]?.shortName || lab} (${removedCount} rekaman jurnal dihapus).`;
+    const msg = `Berhasil mereset klaster ${
+      LAB_DEFINITIONS[lab]?.shortName || lab
+    } (${removedCount} rekaman jurnal dihapus).`;
     showToast({
       type: 'success',
       title: 'Reset Klaster Berhasil',
@@ -1078,8 +1144,13 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   // 2. Wipe Out All: Menghapus seluruh total riwayat praktikum secara global di database
   const wipeOutAllLabActivities = (): { success: boolean; message: string } => {
-    if (!canManageUsers && currentUser?.role !== 'KEPALA_LAB' && currentUser?.assignedLab !== 'ALL') {
-      const errMsg = 'Akses Ditolak: Hanya Kepala Laboratorium (Admin) yang berwenang melakukan Wipe Out data praktikum.';
+    if (
+      !canManageUsers &&
+      currentUser?.role !== 'KEPALA_LAB' &&
+      currentUser?.assignedLab !== 'ALL'
+    ) {
+      const errMsg =
+        'Akses Ditolak: Hanya Kepala Laboratorium (Admin) yang berwenang melakukan Wipe Out data praktikum.';
       showToast({ type: 'error', title: 'Akses Ditolak (ACL)', message: errMsg, duration: 5000 });
       return { success: false, message: errMsg };
     }
@@ -1111,8 +1182,14 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     unit?: SchoolUnit
   ): { success: boolean; message: string; newClass?: LabClass } => {
     if (!isAdmin) {
-      const errMsg = 'Akses Ditolak: Fitur tambah kelas hanya kewenangan Admin (Kepala Lab). Tingkatkan keamanan data rombel.';
-      showToast({ type: 'error', title: 'Akses Ditolak (Keamanan Data)', message: errMsg, duration: 5000 });
+      const errMsg =
+        'Akses Ditolak: Fitur tambah kelas hanya kewenangan Admin (Kepala Lab). Tingkatkan keamanan data rombel.';
+      showToast({
+        type: 'error',
+        title: 'Akses Ditolak (Keamanan Data)',
+        message: errMsg,
+        duration: 5000,
+      });
       return { success: false, message: errMsg };
     }
 
@@ -1157,8 +1234,14 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     nisn?: string
   ): { success: boolean; message: string; newStudent?: LabStudent } => {
     if (!isAdmin) {
-      const errMsg = 'Akses Ditolak: Fitur tambah siswa hanya kewenangan Admin (Kepala Lab). Akun Laboran dan Guru bersifat Read-Only.';
-      showToast({ type: 'error', title: 'Akses Ditolak (Akses Khusus Admin)', message: errMsg, duration: 5000 });
+      const errMsg =
+        'Akses Ditolak: Fitur tambah siswa hanya kewenangan Admin (Kepala Lab). Akun Laboran dan Guru bersifat Read-Only.';
+      showToast({
+        type: 'error',
+        title: 'Akses Ditolak (Akses Khusus Admin)',
+        message: errMsg,
+        duration: 5000,
+      });
       return { success: false, message: errMsg };
     }
 
@@ -1207,14 +1290,24 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     studentsList: Array<{ nama_siswa: string; nisn?: string; gender?: string; status?: string }>
   ): { success: boolean; message: string; count: number } => {
     if (!isAdmin) {
-      const errMsg = 'Akses Ditolak: Fitur import data siswa hanya kewenangan Admin (Kepala Lab). Akun Laboran dan Guru bersifat Read-Only.';
-      showToast({ type: 'error', title: 'Akses Ditolak (Akses Khusus Admin)', message: errMsg, duration: 5000 });
+      const errMsg =
+        'Akses Ditolak: Fitur import data siswa hanya kewenangan Admin (Kepala Lab). Akun Laboran dan Guru bersifat Read-Only.';
+      showToast({
+        type: 'error',
+        title: 'Akses Ditolak (Akses Khusus Admin)',
+        message: errMsg,
+        duration: 5000,
+      });
       return { success: false, message: errMsg, count: 0 };
     }
 
     const validList = studentsList.filter((s) => s.nama_siswa && s.nama_siswa.trim().length > 0);
     if (validList.length === 0) {
-      return { success: false, message: 'Tidak ada baris data siswa yang valid ditemukan dalam file Excel.', count: 0 };
+      return {
+        success: false,
+        message: 'Tidak ada baris data siswa yang valid ditemukan dalam file Excel.',
+        count: 0,
+      };
     }
 
     const matchedClass = classes.find((c) => c.id === Number(kelas_id));
@@ -1240,15 +1333,15 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setStudents(nextStudents);
     localStorage.setItem(STORAGE_KEY_LAB_STUDENTS, JSON.stringify(nextStudents));
     newItems.forEach((st) =>
-      upsertStudentInFirestore(st).catch((err) =>
-        handleFirestoreError(err, 'Import Siswa Excel')
-      )
+      upsertStudentInFirestore(st).catch((err) => handleFirestoreError(err, 'Import Siswa Excel'))
     );
 
     showToast({
       type: 'success',
       title: 'Import Siswa Berhasil',
-      message: `Berhasil mengimpor ${newItems.length} siswa ke rombel ${matchedClass?.nama_kelas || ''} dari Excel.`,
+      message: `Berhasil mengimpor ${newItems.length} siswa ke rombel ${
+        matchedClass?.nama_kelas || ''
+      } dari Excel.`,
       duration: 5000,
     });
 
@@ -1266,7 +1359,12 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   ): { success: boolean; message: string } => {
     if (!isAdmin) {
       const errMsg = 'Akses Ditolak: Fitur ubah data siswa hanya kewenangan Admin (Kepala Lab).';
-      showToast({ type: 'error', title: 'Akses Ditolak (Akses Khusus Admin)', message: errMsg, duration: 5000 });
+      showToast({
+        type: 'error',
+        title: 'Akses Ditolak (Akses Khusus Admin)',
+        message: errMsg,
+        duration: 5000,
+      });
       return { success: false, message: errMsg };
     }
 
@@ -1314,8 +1412,14 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     keterangan?: string
   ): { success: boolean; message: string } => {
     if (!isAdmin) {
-      const errMsg = 'Akses Ditolak: Hanya Admin (Kepala Lab) yang berwenang mengubah status siswa pindah/keluar.';
-      showToast({ type: 'error', title: 'Akses Ditolak (Khusus Admin)', message: errMsg, duration: 5000 });
+      const errMsg =
+        'Akses Ditolak: Hanya Admin (Kepala Lab) yang berwenang mengubah status siswa pindah/keluar.';
+      showToast({
+        type: 'error',
+        title: 'Akses Ditolak (Khusus Admin)',
+        message: errMsg,
+        duration: 5000,
+      });
       return { success: false, message: errMsg };
     }
 
@@ -1324,7 +1428,8 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       return { success: false, message: 'Data siswa tidak ditemukan.' };
     }
 
-    const label = status === 'aktif' ? 'Aktif' : status === 'pindah' ? 'Pindah Sekolah' : 'Keluar / Nonaktif';
+    const label =
+      status === 'aktif' ? 'Aktif' : status === 'pindah' ? 'Pindah Sekolah' : 'Keluar / Nonaktif';
     const note = keterangan?.trim() || `Status: ${label}`;
 
     const updated: LabStudent = {
@@ -1358,8 +1463,14 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   // 7. Hapus Siswa dari Rombel
   const deleteLabStudent = (id: number | string): { success: boolean; message: string } => {
     if (!isAdmin) {
-      const errMsg = 'Akses Ditolak: Selain akun Admin (Kepala Lab), akun lainnya tidak dapat mengakses fitur hapus siswa di dalam kelas.';
-      showToast({ type: 'error', title: 'Akses Ditolak (Khusus Admin / Kepala Lab)', message: errMsg, duration: 5000 });
+      const errMsg =
+        'Akses Ditolak: Selain akun Admin (Kepala Lab), akun lainnya tidak dapat mengakses fitur hapus siswa di dalam kelas.';
+      showToast({
+        type: 'error',
+        title: 'Akses Ditolak (Khusus Admin / Kepala Lab)',
+        message: errMsg,
+        duration: 5000,
+      });
       return { success: false, message: errMsg };
     }
 
@@ -1378,8 +1489,13 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     const nextActivities = labActivities.map((act) => {
       try {
         const scores = JSON.parse(act.rekap_nilai_json || '[]');
-        if (Array.isArray(scores) && scores.some((sc) => matchId(sc.student_id || sc.siswa_id, id))) {
-          const filteredScores = scores.filter((sc) => !matchId(sc.student_id || sc.siswa_id, id));
+        if (
+          Array.isArray(scores) &&
+          scores.some((sc) => matchId(sc.student_id || sc.siswa_id, id))
+        ) {
+          const filteredScores = scores.filter(
+            (sc) => !matchId(sc.student_id || sc.siswa_id, id)
+          );
           const hadirCount = filteredScores.filter(
             (sc) => sc.status === 'Hadir' || sc.status === 'HADIR' || sc.status === 'TERLAMBAT'
           ).length;
@@ -1407,9 +1523,7 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       } catch {}
     }
 
-    deleteStudentFromFirestore(id).catch((err) =>
-      handleFirestoreError(err, 'Hapus Siswa')
-    );
+    deleteStudentFromFirestore(id).catch((err) => handleFirestoreError(err, 'Hapus Siswa'));
 
     showToast({
       type: 'success',
@@ -1427,13 +1541,20 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   // 8. Hapus 1 Kelas Secara Keseluruhan (Cascade Delete di State, LocalStorage & Firestore)
   const deleteLabClass = (classId: number | string): { success: boolean; message: string } => {
     if (!isAdmin) {
-      const errMsg = 'Akses Ditolak: Fitur hapus kelas hanya kewenangan Admin (Kepala Lab). Tingkatkan keamanan data rombel.';
-      showToast({ type: 'error', title: 'Akses Ditolak (Akses Khusus Admin)', message: errMsg, duration: 5000 });
+      const errMsg =
+        'Akses Ditolak: Fitur hapus kelas hanya kewenangan Admin (Kepala Lab). Tingkatkan keamanan data rombel.';
+      showToast({
+        type: 'error',
+        title: 'Akses Ditolak (Akses Khusus Admin)',
+        message: errMsg,
+        duration: 5000,
+      });
       return { success: false, message: errMsg };
     }
 
     if (classes.length <= 1) {
-      const errMsg = 'Penolakan Sistem: Tidak dapat menghapus kelas terakhir. Sistem harus memiliki minimal 1 rombel aktif.';
+      const errMsg =
+        'Penolakan Sistem: Tidak dapat menghapus kelas terakhir. Sistem harus memiliki minimal 1 rombel aktif.';
       showToast({ type: 'warning', title: 'Operasi Dibatalkan', message: errMsg, duration: 5000 });
       return { success: false, message: errMsg };
     }
@@ -1448,9 +1569,7 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     try {
       localStorage.setItem(STORAGE_KEY_LAB_CLASSES, JSON.stringify(nextClasses));
     } catch {}
-    deleteClassFromFirestore(classId).catch((err) =>
-      handleFirestoreError(err, 'Hapus Kelas')
-    );
+    deleteClassFromFirestore(classId).catch((err) => handleFirestoreError(err, 'Hapus Kelas'));
 
     const studentsToDelete = students.filter((s) => matchId(s.kelas_id, classId));
     const nextStudents = students.filter((s) => !matchId(s.kelas_id, classId));
@@ -1494,14 +1613,18 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     records: ParsedExcelStudent[]
   ): { success: boolean; message: string; count: number; classesCount: number } => {
     if (!isAdmin) {
-      const errMsg = 'Akses Ditolak: Hanya Admin (Kepala Lab) yang berwenang mengimpor data siswa multi-rombel.';
-      showToast({ type: 'error', title: 'Akses Ditolak (Akses Khusus Admin)', message: errMsg, duration: 5000 });
+      const errMsg =
+        'Akses Ditolak: Hanya Admin (Kepala Lab) yang berwenang mengimpor data siswa multi-rombel.';
+      showToast({
+        type: 'error',
+        title: 'Akses Ditolak (Akses Khusus Admin)',
+        message: errMsg,
+        duration: 5000,
+      });
       return { success: false, message: errMsg, count: 0, classesCount: 0 };
     }
 
-    const validRecords = records.filter(
-      (r) => r.nama_siswa && r.nama_siswa.trim().length > 0
-    );
+    const validRecords = records.filter((r) => r.nama_siswa && r.nama_siswa.trim().length > 0);
 
     if (validRecords.length === 0) {
       return {
@@ -1514,8 +1637,10 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
     const currentClasses = [...classes];
     const currentStudents = [...students];
-    let nextClassId = currentClasses.length > 0 ? Math.max(...currentClasses.map((c) => c.id)) + 1 : 1;
-    let nextStudentId = currentStudents.length > 0 ? Math.max(...currentStudents.map((s) => s.id)) + 1 : 1;
+    let nextClassId =
+      currentClasses.length > 0 ? Math.max(...currentClasses.map((c) => c.id)) + 1 : 1;
+    let nextStudentId =
+      currentStudents.length > 0 ? Math.max(...currentStudents.map((s) => s.id)) + 1 : 1;
 
     const classMap = new Map<string, number>();
     currentClasses.forEach((c) => {
@@ -1688,9 +1813,9 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const isHeadOfLab = Boolean(
     currentUser?.role === 'KEPALA_LAB' ||
-    (currentUser as any)?.role === 'admin' ||
-    (currentUser?.email || '').toLowerCase().trim() ===
-      AUTHORIZED_HEAD_OF_LAB_EMAIL.toLowerCase().trim()
+      (currentUser as any)?.role === 'admin' ||
+      (currentUser?.email || '').toLowerCase().trim() ===
+        AUTHORIZED_HEAD_OF_LAB_EMAIL.toLowerCase().trim()
   );
   const isAdmin = isHeadOfLab;
   const isGuru = currentUser?.role === 'GURU_IPA_SMP';
@@ -1699,9 +1824,7 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   // Auth methods
   const login = (email: string, password?: string): boolean => {
     const cleanEmail = email.toLowerCase().trim();
-    const found = accounts.find(
-      (acc) => acc.email.toLowerCase().trim() === cleanEmail
-    );
+    const found = accounts.find((acc) => acc.email.toLowerCase().trim() === cleanEmail);
     if (found) {
       if (found.status === 'nonaktif') {
         return false;
@@ -1720,81 +1843,77 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   };
 
   const loginAsync = async (
-  email: string,
-  password?: string
-): Promise<{ success: boolean; message: string }> => {
-  const cleanEmail = email.toLowerCase().trim();
-  if (!password || !password.trim()) {
-    return { success: false, message: 'Kata sandi wajib diisi.' };
-  }
+    email: string,
+    password?: string
+  ): Promise<{ success: boolean; message: string }> => {
+    const cleanEmail = email.toLowerCase().trim();
+    if (!password || !password.trim()) {
+      return { success: false, message: 'Kata sandi wajib diisi.' };
+    }
 
-  try {
-    await firebaseSignIn(cleanEmail, password);
+    try {
+      await firebaseSignIn(cleanEmail, password);
 
-    const found = accounts.find(
-      (acc) => acc.email.toLowerCase().trim() === cleanEmail
-    );
+      const found = accounts.find((acc) => acc.email.toLowerCase().trim() === cleanEmail);
 
-    if (found) {
-      if (found.status === 'nonaktif') {
-        await firebaseSignOut();
-        return { success: false, message: 'Akun ini dinonaktifkan oleh Administrator.' };
+      if (found) {
+        if (found.status === 'nonaktif') {
+          await firebaseSignOut();
+          return { success: false, message: 'Akun ini dinonaktifkan oleh Administrator.' };
+        }
+        setCurrentUser(found);
+      } else {
+        const isHead = cleanEmail === AUTHORIZED_HEAD_OF_LAB_EMAIL.toLowerCase().trim();
+        setCurrentUser({
+          id: `auth-${Date.now()}`,
+          name: cleanEmail.split('@')[0],
+          email: cleanEmail,
+          role: isHead ? 'KEPALA_LAB' : 'LABORAN',
+          roleTitle: isHead ? 'Kepala Laboratorium IPA Terpadu' : 'Staf Laboratorium',
+          assignedLab: isHead ? 'ALL' : 'FISIKA',
+          schoolIdNumber: '-',
+          nip: '-',
+          status: 'aktif',
+          avatarInitials: cleanEmail.slice(0, 2).toUpperCase(),
+          createdAt: new Date().toISOString().split('T')[0],
+        });
       }
-      setCurrentUser(found);
-    } else {
-      // Fallback jika akun terdaftar di Firebase Auth tapi belum ada di array lokal
-      const isHead =
-        cleanEmail === AUTHORIZED_HEAD_OF_LAB_EMAIL.toLowerCase().trim();
-      setCurrentUser({
-        id: `auth-${Date.now()}`,
-        name: cleanEmail.split('@')[0],
-        email: cleanEmail,
-        role: isHead ? 'KEPALA_LAB' : 'LABORAN',
-        roleTitle: isHead ? 'Kepala Laboratorium IPA Terpadu' : 'Staf Laboratorium',
-        assignedLab: isHead ? 'ALL' : 'FISIKA',
-        schoolIdNumber: '-',
-        nip: '-',
-        status: 'aktif',
-        avatarInitials: cleanEmail.slice(0, 2).toUpperCase(),
-        createdAt: new Date().toISOString().split('T')[0],
-      });
-    }
 
-    return { success: true, message: 'Login berhasil.' };
-  } catch (err: any) {
-    console.error('[Firebase Auth Error]', err);
-    const code = err?.code || '';
-    if (
-      code === 'auth/invalid-credential' ||
-      code === 'auth/wrong-password' ||
-      code === 'auth/user-not-found'
-    ) {
-      return { success: false, message: 'Email atau kata sandi tidak sesuai.' };
-    }
-    if (code === 'auth/too-many-requests') {
+      return { success: true, message: 'Login berhasil.' };
+    } catch (err: any) {
+      console.error('[Firebase Auth Error]', err);
+      const code = err?.code || '';
+      if (
+        code === 'auth/invalid-credential' ||
+        code === 'auth/wrong-password' ||
+        code === 'auth/user-not-found'
+      ) {
+        return { success: false, message: 'Email atau kata sandi tidak sesuai.' };
+      }
+      if (code === 'auth/too-many-requests') {
+        return {
+          success: false,
+          message: 'Terlalu banyak percobaan login gagal. Coba lagi beberapa saat.',
+        };
+      }
       return {
         success: false,
-        message: 'Terlalu banyak percobaan login gagal. Coba lagi beberapa saat.',
+        message: err?.message || 'Gagal melakukan autentikasi ke server Firebase.',
       };
     }
-    return {
-      success: false,
-      message: err?.message || 'Gagal melakukan autentikasi ke server Firebase.',
-    };
-  }
-};
+  };
 
-const logout = () => {
-  firebaseSignOut().catch(console.error);
-  setCurrentUser(null);
-};
+  const logout = () => {
+    firebaseSignOut().catch(console.error);
+    setCurrentUser(null);
+  };
 
-const switchUserRole = (accountId: string) => {
-  const target = accounts.find((a) => a.id === accountId);
-  if (target) {
-    setCurrentUser(target);
-  }
-};
+  const switchUserRole = (accountId: string) => {
+    const target = accounts.find((a) => a.id === accountId);
+    if (target) {
+      setCurrentUser(target);
+    }
+  };
 
   // --------------------------------------------------------------------------
   // USER ACCOUNT MANAGEMENT (KHUSUS: Ilham.nurkholis114@guru.sma.belajar.id)
@@ -1814,8 +1933,7 @@ const switchUserRole = (accountId: string) => {
     if (!canManageUsers) {
       return {
         success: false,
-        message:
-          `Akses Ditolak: Hanya pengguna dengan email ${AUTHORIZED_HEAD_OF_LAB_EMAIL} yang berhak menambahkan akun user baru.`,
+        message: `Akses Ditolak: Hanya pengguna dengan email ${AUTHORIZED_HEAD_OF_LAB_EMAIL} yang berhak menambahkan akun user baru.`,
       };
     }
 
@@ -1829,9 +1947,7 @@ const switchUserRole = (accountId: string) => {
       };
     }
 
-    const isDuplicate = accounts.some(
-      (a) => a.email.toLowerCase().trim() === cleanEmail
-    );
+    const isDuplicate = accounts.some((a) => a.email.toLowerCase().trim() === cleanEmail);
     if (isDuplicate) {
       return {
         success: false,
@@ -1863,13 +1979,10 @@ const switchUserRole = (accountId: string) => {
       email: cleanEmail,
       role: data.role,
       roleTitle:
-        data.roleTitle?.trim() ||
-        defaultRoleTitleMap[data.role] ||
-        'Staf Laboratorium',
+        data.roleTitle?.trim() || defaultRoleTitleMap[data.role] || 'Staf Laboratorium',
       assignedLab: data.assignedLab,
       schoolIdNumber:
-        data.schoolIdNumber?.trim() ||
-        `ARC-2026-LAB${Math.floor(10 + Math.random() * 90)}`,
+        data.schoolIdNumber?.trim() || `ARC-2026-LAB${Math.floor(10 + Math.random() * 90)}`,
       nip: data.nip?.trim() || '-',
       password: data.password?.trim() || 'labarcss2026',
       status: data.status || 'aktif',
@@ -1897,8 +2010,7 @@ const switchUserRole = (accountId: string) => {
     if (!canManageUsers && !isSelf) {
       return {
         success: false,
-        message:
-          `Akses Ditolak: Hanya pengguna dengan email ${AUTHORIZED_HEAD_OF_LAB_EMAIL} yang berwenang mengubah profil/setting akun user lain.`,
+        message: `Akses Ditolak: Hanya pengguna dengan email ${AUTHORIZED_HEAD_OF_LAB_EMAIL} yang berwenang mengubah profil/setting akun user lain.`,
       };
     }
 
@@ -1934,8 +2046,7 @@ const switchUserRole = (accountId: string) => {
       if (updates.role && updates.role !== 'KEPALA_LAB') {
         return {
           success: false,
-          message:
-            'Peran Kepala Laboratorium IPA Terpadu utama tidak dapat diubah.',
+          message: 'Peran Kepala Laboratorium IPA Terpadu utama tidak dapat diubah.',
         };
       }
     }
@@ -2027,7 +2138,7 @@ const switchUserRole = (accountId: string) => {
     return { success: true, message: 'Data peminjaman alat berhasil disimpan.', record: newRecord };
   };
 
-  // Pengembalian Alat Praktikum & Laporan Rusak / Pecah (Fixed: Atomic single setItems update)
+  // Pengembalian Alat Praktikum & Laporan Rusak / Pecah (Atomic single setItems update)
   const returnToolLoan = (
     loanId: string,
     returnData: {
@@ -2059,7 +2170,9 @@ const switchUserRole = (accountId: string) => {
       damagedQuantity: damagedQty,
       damageIncidentReport: returnData.damageIncidentReport || '',
       actionTaken: returnData.actionTaken || '',
-      notes: returnData.notes ? `${loan.notes || ''} [Pengembalian: ${returnData.notes}]` : loan.notes,
+      notes: returnData.notes
+        ? `${loan.notes || ''} [Pengembalian: ${returnData.notes}]`
+        : loan.notes,
     };
 
     setLoans((prev) => prev.map((l) => (l.id === loanId ? updatedLoan : l)));
@@ -2083,7 +2196,8 @@ const switchUserRole = (accountId: string) => {
           purpose: `Laporan Alat Rusak/Pecah saat Praktikum: ${loan.borrowerName} (${loan.borrowerClassOrDept})`,
           picName: loan.picOfficer || currentUser?.name || 'Petugas Lab',
           studentClassOrBatch: loan.borrowerClassOrDept,
-          conditionStatus: returnData.returnedCondition === 'Rusak Ringan' ? 'Rusak Ringan' : 'Rusak Berat',
+          conditionStatus:
+            returnData.returnedCondition === 'Rusak Ringan' ? 'Rusak Ringan' : 'Rusak Berat',
           notes: returnData.damageIncidentReport,
           createdAt: new Date().toISOString(),
         };
@@ -2112,7 +2226,8 @@ const switchUserRole = (accountId: string) => {
                   ? it.conditionLightDamage + damagedQty
                   : it.conditionLightDamage,
               conditionHeavyDamage:
-                returnData.returnedCondition === 'Pecah / Rusak Berat' || returnData.returnedCondition === 'Hilang'
+                returnData.returnedCondition === 'Pecah / Rusak Berat' ||
+                returnData.returnedCondition === 'Hilang'
                   ? it.conditionHeavyDamage + damagedQty
                   : it.conditionHeavyDamage,
               calibrationStatus:
@@ -2132,7 +2247,9 @@ const switchUserRole = (accountId: string) => {
 
     showToast({
       type: isDamaged ? 'warning' : 'success',
-      title: isDamaged ? 'Pengembalian Dicatat dengan Laporan Kerusakan' : 'Pengembalian Selesai',
+      title: isDamaged
+        ? 'Pengembalian Dicatat dengan Laporan Kerusakan'
+        : 'Pengembalian Selesai',
       message: `Peminjaman alat "${loan.itemName}" oleh ${loan.borrowerName} telah berhasil diproses.`,
     });
 
@@ -2143,15 +2260,16 @@ const switchUserRole = (accountId: string) => {
   const deleteToolLoan = (loanId: string): { success: boolean; message: string } => {
     const isAuthorizedAdmin = Boolean(
       isAdmin ||
-      isHeadOfLab ||
-      currentUser?.role === 'KEPALA_LAB' ||
-      (currentUser as any)?.role === 'admin' ||
-      (currentUser?.email || '').toLowerCase().trim() ===
-        AUTHORIZED_HEAD_OF_LAB_EMAIL.toLowerCase().trim()
+        isHeadOfLab ||
+        currentUser?.role === 'KEPALA_LAB' ||
+        (currentUser as any)?.role === 'admin' ||
+        (currentUser?.email || '').toLowerCase().trim() ===
+          AUTHORIZED_HEAD_OF_LAB_EMAIL.toLowerCase().trim()
     );
 
     if (!isAuthorizedAdmin) {
-      const errMsg = 'Akses Ditolak: Hanya Admin (Kepala Lab) yang berwenang menghapus rekam peminjaman alat.';
+      const errMsg =
+        'Akses Ditolak: Hanya Admin (Kepala Lab) yang berwenang menghapus rekam peminjaman alat.';
       showToast({
         type: 'error',
         title: 'Akses Ditolak (Khusus Admin / Kepala Lab)',
@@ -2267,7 +2385,8 @@ const switchUserRole = (accountId: string) => {
     data: Omit<CalibrationRecord, 'id' | 'createdAt' | 'updatedAt' | 'status'>
   ): { success: boolean; message: string; record?: CalibrationRecord } => {
     if (!canEditLab(data.lab)) {
-      const errMsg = 'Akses Ditolak: Anda tidak memiliki otoritas untuk mencatat kalibrasi di laboratorium ini.';
+      const errMsg =
+        'Akses Ditolak: Anda tidak memiliki otoritas untuk mencatat kalibrasi di laboratorium ini.';
       showToast({ type: 'error', title: 'Akses Ditolak', message: errMsg });
       return { success: false, message: errMsg };
     }
@@ -2328,7 +2447,8 @@ const switchUserRole = (accountId: string) => {
     }
 
     if (updates.lab && !canEditLab(updates.lab)) {
-      const errMsg = 'Akses Ditolak: Anda tidak memiliki otoritas mengubah data kalibrasi di laboratorium ini.';
+      const errMsg =
+        'Akses Ditolak: Anda tidak memiliki otoritas mengubah data kalibrasi di laboratorium ini.';
       showToast({ type: 'error', title: 'Akses Ditolak', message: errMsg });
       return { success: false, message: errMsg };
     }
@@ -2453,7 +2573,8 @@ const switchUserRole = (accountId: string) => {
 
   const deleteCalibrationRecord = (id: string): { success: boolean; message: string } => {
     if (!isAdmin) {
-      const errMsg = 'Akses Ditolak: Hanya Admin (Kepala Lab) yang berwenang menghapus rekam kalibrasi.';
+      const errMsg =
+        'Akses Ditolak: Hanya Admin (Kepala Lab) yang berwenang menghapus rekam kalibrasi.';
       showToast({ type: 'error', title: 'Akses Ditolak', message: errMsg });
       return { success: false, message: errMsg };
     }
@@ -2477,8 +2598,7 @@ const switchUserRole = (accountId: string) => {
     if (!canManageUsers) {
       return {
         success: false,
-        message:
-          `Akses Ditolak: Hanya pengguna dengan email ${AUTHORIZED_HEAD_OF_LAB_EMAIL} yang memiliki hak akses menghapus akun user.`,
+        message: `Akses Ditolak: Hanya pengguna dengan email ${AUTHORIZED_HEAD_OF_LAB_EMAIL} yang memiliki hak akses menghapus akun user.`,
       };
     }
 
@@ -2516,8 +2636,7 @@ const switchUserRole = (accountId: string) => {
     if (!canManageUsers) {
       return {
         success: false,
-        message:
-          `Akses Ditolak: Hanya pengguna dengan email ${AUTHORIZED_HEAD_OF_LAB_EMAIL} yang berwenang mereset kata sandi akun.`,
+        message: `Akses Ditolak: Hanya pengguna dengan email ${AUTHORIZED_HEAD_OF_LAB_EMAIL} yang berwenang mereset kata sandi akun.`,
       };
     }
 
@@ -2560,9 +2679,7 @@ const switchUserRole = (accountId: string) => {
     expiresInMinutes?: number;
   } => {
     const cleanEmail = email.toLowerCase().trim();
-    const targetAccount = accounts.find(
-      (a) => a.email.toLowerCase().trim() === cleanEmail
-    );
+    const targetAccount = accounts.find((a) => a.email.toLowerCase().trim() === cleanEmail);
     if (!targetAccount) {
       return { success: false, message: 'Email akun tidak terdaftar di sistem SIMLAB.' };
     }
@@ -2578,9 +2695,10 @@ const switchUserRole = (accountId: string) => {
       requestedAt: new Date().toISOString(),
       verificationCode,
       status: 'PENDING',
-      device: typeof navigator !== 'undefined' && /Mobile|Android|iPhone/i.test(navigator.userAgent)
-        ? 'Perangkat Seluler (Mobile)'
-        : 'Perangkat Desktop (Browser PC)',
+      device:
+        typeof navigator !== 'undefined' && /Mobile|Android|iPhone/i.test(navigator.userAgent)
+          ? 'Perangkat Seluler (Mobile)'
+          : 'Perangkat Desktop (Browser PC)',
     };
 
     setPasswordChangeLogs((prev) => [newLog, ...prev.slice(0, 99)]);
@@ -2601,9 +2719,7 @@ const switchUserRole = (accountId: string) => {
     const cleanEmail = email.toLowerCase().trim();
     const cleanCode = code.trim();
 
-    const targetAccount = accounts.find(
-      (a) => a.email.toLowerCase().trim() === cleanEmail
-    );
+    const targetAccount = accounts.find((a) => a.email.toLowerCase().trim() === cleanEmail);
     if (!targetAccount) {
       return { success: false, message: 'Akun dengan email ini tidak ditemukan di sistem.' };
     }
@@ -2625,7 +2741,8 @@ const switchUserRole = (accountId: string) => {
     if (!matchingLog) {
       return {
         success: false,
-        message: 'Kode verifikasi tidak sesuai atau sudah kadaluarsa. Silakan periksa kembali email Anda.',
+        message:
+          'Kode verifikasi tidak sesuai atau sudah kadaluarsa. Silakan periksa kembali email Anda.',
       };
     }
 
@@ -2718,7 +2835,11 @@ const switchUserRole = (accountId: string) => {
       prev.map((item) => {
         if (item.id !== id) return item;
 
-        const updated = { ...item, ...updates, lastUpdated: new Date().toISOString().split('T')[0] };
+        const updated = {
+          ...item,
+          ...updates,
+          lastUpdated: new Date().toISOString().split('T')[0],
+        };
 
         if (updates.distribution) {
           updated.currentTotalStock =
@@ -2755,10 +2876,18 @@ const switchUserRole = (accountId: string) => {
   };
 
   // Batch Delete Items
-  const batchDeleteItems = (ids: string[]): { success: boolean; count: number; message: string } => {
+  const batchDeleteItems = (
+    ids: string[]
+  ): { success: boolean; count: number; message: string } => {
     if (!isAdmin) {
-      const errMsg = 'Akses Ditolak: Aksi hapus massal data inventaris hanya dapat dilakukan oleh Admin (Kepala Lab).';
-      showToast({ type: 'error', title: 'Akses Ditolak (Khusus Admin)', message: errMsg, duration: 5000 });
+      const errMsg =
+        'Akses Ditolak: Aksi hapus massal data inventaris hanya dapat dilakukan oleh Admin (Kepala Lab).';
+      showToast({
+        type: 'error',
+        title: 'Akses Ditolak (Khusus Admin)',
+        message: errMsg,
+        duration: 5000,
+      });
       return { success: false, count: 0, message: errMsg };
     }
     if (!ids || ids.length === 0) {
@@ -2798,8 +2927,14 @@ const switchUserRole = (accountId: string) => {
     targetLab: LabId | 'ALL'
   ): { success: boolean; count: number; message: string } => {
     if (!isAdmin) {
-      const errMsg = 'Akses Ditolak: Aksi penugasan lab massal hanya dapat dilakukan oleh Admin (Kepala Lab).';
-      showToast({ type: 'error', title: 'Akses Ditolak (Khusus Admin)', message: errMsg, duration: 5000 });
+      const errMsg =
+        'Akses Ditolak: Aksi penugasan lab massal hanya dapat dilakukan oleh Admin (Kepala Lab).';
+      showToast({
+        type: 'error',
+        title: 'Akses Ditolak (Khusus Admin)',
+        message: errMsg,
+        duration: 5000,
+      });
       return { success: false, count: 0, message: errMsg };
     }
     if (!ids || ids.length === 0) {
@@ -2840,7 +2975,10 @@ const switchUserRole = (accountId: string) => {
       localStorage.setItem(STORAGE_KEY_ITEMS, JSON.stringify(updated));
     } catch {}
 
-    const labName = targetLab === 'ALL' ? 'Seluruh Lab (Gabungan)' : LAB_DEFINITIONS[targetLab]?.shortName || targetLab;
+    const labName =
+      targetLab === 'ALL'
+        ? 'Seluruh Lab (Gabungan)'
+        : LAB_DEFINITIONS[targetLab]?.shortName || targetLab;
     const successMsg = `Berhasil menugaskan ${updatedCount} barang ke ${labName}.`;
     showToast({
       type: 'success',
@@ -2906,7 +3044,9 @@ const switchUserRole = (accountId: string) => {
     if (tx.type === 'OUT') {
       const currentLabStock = item.distribution[tx.targetLab] || 0;
       if (currentLabStock < tx.quantity) {
-        const errMsg = `Stok tidak mencukupi di ${LAB_DEFINITIONS[tx.targetLab]?.shortName || tx.targetLab}. Stok tersedia: ${currentLabStock} ${item.unit}.`;
+        const errMsg = `Stok tidak mencukupi di ${
+          LAB_DEFINITIONS[tx.targetLab]?.shortName || tx.targetLab
+        }. Stok tersedia: ${currentLabStock} ${item.unit}.`;
         showToast({
           type: 'error',
           title: 'Stok Tidak Mencukupi',
@@ -2977,10 +3117,15 @@ const switchUserRole = (accountId: string) => {
     setTransactions((prev) => [newTransaction, ...prev]);
 
     const labName = LAB_DEFINITIONS[tx.targetLab]?.shortName || tx.targetLab;
-    const successMsg = `Berhasil mencatat transaksi ${tx.type === 'IN' ? 'Masuk' : 'Keluar'} (${tx.quantity} ${item.unit}) untuk ${item.name} pada ${labName}.`;
+    const successMsg = `Berhasil mencatat transaksi ${
+      tx.type === 'IN' ? 'Masuk' : 'Keluar'
+    } (${tx.quantity} ${item.unit}) untuk ${item.name} pada ${labName}.`;
     showToast({
       type: 'success',
-      title: tx.type === 'IN' ? 'Stok Masuk Berhasil Dicatat' : 'Pemakaian Praktikum Berhasil Dicatat',
+      title:
+        tx.type === 'IN'
+          ? 'Stok Masuk Berhasil Dicatat'
+          : 'Pemakaian Praktikum Berhasil Dicatat',
       message: successMsg,
     });
 
@@ -3020,7 +3165,9 @@ const switchUserRole = (accountId: string) => {
     }
     const sourceStock = item.distribution[fromLab] || 0;
     if (sourceStock < quantity) {
-      const errMsg = `Stok tidak mencukupi di ${LAB_DEFINITIONS[fromLab]?.shortName || fromLab}. Tersedia: ${sourceStock} ${item.unit}.`;
+      const errMsg = `Stok tidak mencukupi di ${
+        LAB_DEFINITIONS[fromLab]?.shortName || fromLab
+      }. Tersedia: ${sourceStock} ${item.unit}.`;
       showToast({
         type: 'error',
         title: 'Stok Tidak Mencukupi',
@@ -3141,7 +3288,9 @@ const switchUserRole = (accountId: string) => {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `backup_simlab_arcss_${settings.tahun_ajaran}_${new Date().toISOString().split('T')[0]}.json`;
+    a.download = `backup_simlab_arcss_${settings.tahun_ajaran}_${
+      new Date().toISOString().split('T')[0]
+    }.json`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -3207,15 +3356,16 @@ const switchUserRole = (accountId: string) => {
       details: [],
     };
 
+    // Strict per-lab key: barang bernama sama di sheet berbeda selalu dibuatkan kode baru (ARC-KIM-xxx, ARC-BIO-xxx, dll.)
     const nameMap = new Map<string, InventoryItem>();
     updatedItems.forEach((it) => {
-      nameMap.set(normalizeItemName(it.name), it);
+      nameMap.set(getLabItemKey(it.primaryLab, it.name), it);
     });
 
     summary.sheets.forEach((sheet) => {
       sheet.stokAwalRows.forEach((row) => {
-        const normName = normalizeItemName(row.namaBarang);
-        const existing = nameMap.get(normName);
+        const labKey = getLabItemKey(row.labId, row.namaBarang);
+        const existing = nameMap.get(labKey);
 
         if (existing) {
           const newDist = { ...existing.distribution };
@@ -3275,7 +3425,7 @@ const switchUserRole = (accountId: string) => {
           };
 
           updatedItems.push(newItem);
-          nameMap.set(normName, newItem);
+          nameMap.set(labKey, newItem);
           execResult.itemsCreated++;
           execResult.details.push({
             sheet: sheet.sheetName,
@@ -3288,8 +3438,8 @@ const switchUserRole = (accountId: string) => {
       });
 
       sheet.stokMasukRows.forEach((row) => {
-        const normName = normalizeItemName(row.namaBarang);
-        const existing = nameMap.get(normName);
+        const labKey = getLabItemKey(row.labId, row.namaBarang);
+        const existing = nameMap.get(labKey);
         const combinedPicText = `${row.picName || ''} ${row.keterangan || ''}`;
         const official = resolveOfficialPicAccount(combinedPicText);
         const resolvedUserId = official.id;
@@ -3347,7 +3497,7 @@ const switchUserRole = (accountId: string) => {
             name: row.namaBarang,
             category,
             primaryLab: row.labId,
-            unit: 'unit',
+            unit: 'unit',            
             initialStock2026: 0,
             totalIn: row.jumlahExtracted,
             totalOut: 0,
@@ -3363,13 +3513,15 @@ const switchUserRole = (accountId: string) => {
               SMP_TERPADU: row.labId === 'SMP_TERPADU' ? row.jumlahExtracted : 0,
             },
             storageRack: row.penyimpanan || `Rak Lab ${row.labId}`,
-            brandOrSpec: `Barang Pengadaan Baru TA 2026/2027 (${jenisItemMapped === 'reagen' ? 'Bahan Reagen Habis Pakai' : 'Alat Jangka Panjang'})`,
+            brandOrSpec: `Barang Pengadaan Baru TA 2026/2027 (${
+              jenisItemMapped === 'reagen' ? 'Bahan Reagen Habis Pakai' : 'Alat Jangka Panjang'
+            })`,
             notes: `Import Excel Barang Baru [Sheet ${row.sheetName}, Baris ${row.rowNumber}]`,
             lastUpdated: todayStr,
           };
 
           updatedItems.push(newItem);
-          nameMap.set(normName, newItem);
+          nameMap.set(labKey, newItem);
           execResult.itemsCreated++;
 
           const tx: StockTransaction = {
@@ -3381,7 +3533,8 @@ const switchUserRole = (accountId: string) => {
             quantity: row.jumlahExtracted,
             date: todayStr,
             targetLab: row.labId,
-            purpose: 'Penerimaan Stok Masuk Baru (TA 2026/2027) via Import Excel Asli (Barang Baru)',
+            purpose:
+              'Penerimaan Stok Masuk Baru (TA 2026/2027) via Import Excel Asli (Barang Baru)',
             userId: resolvedUserId,
             picName: resolvedPicName,
             conditionStatus: 'Baik',
