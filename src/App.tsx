@@ -582,8 +582,7 @@ const MainAppContent: React.FC = () => {
               />
 
               {/* Clean Light Welcome Card & Action Bar */}
-              <div className="no-print bg-white rounded-2xl border border-slate-200/80 border-l-4 border-l-teal-600 p-4 sm:p-5 shadow-xs flex flex-col xl:flex-row xl:items-center justify-between gap-4">
-                <div className="flex items-center gap-3.5 min-w-0">
+              <div className="no-print bg-white rounded-2xl border border-slate-200/80 border-l-4 border-l-teal-600 p-4 sm:p-5 shadow-xs flex flex-col gap-3.5">                <div className="flex items-center gap-3.5 min-w-0">
                   {currentUser.avatarUrl ? (
                     <img
                       src={currentUser.avatarUrl}
