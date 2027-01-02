@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useInventory } from '../context/InventoryContext';
 import {
   DEFAULT_LAB_BANNERS,
@@ -25,6 +25,7 @@ import {
   Check,
   AlertTriangle,
   ShieldCheck,
+  Upload,
 } from 'lucide-react';
 
 const STORAGE_KEY_BANNERS = 'simlab_custom_banners_v1';
@@ -41,6 +42,11 @@ export const LabBannerSlideshow: React.FC = () => {
   const [formError, setFormError] = useState('');
   const [previewError, setPreviewError] = useState(false);
 
+  // State Upload Cloudinary
+  const [isUploading, setIsUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
   // Auto-play interval (5.5 seconds)
   useEffect(() => {
     if (!isPlaying || slides.length <= 1) return;
@@ -52,7 +58,6 @@ export const LabBannerSlideshow: React.FC = () => {
     return () => clearInterval(timer);
   }, [isPlaying, slides.length, currentIndex]);
 
-  // Persist slides to context and Firebase Firestore when modified (automatically normalized)
   const handleSaveSlides = (updated: LabBannerItem[]) => {
     if (!isAdmin) {
       showToast({
@@ -87,6 +92,108 @@ export const LabBannerSlideshow: React.FC = () => {
     });
   };
 
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !editingSlide) return;
+
+    const cloudName = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME;
+    const uploadPreset = import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET;
+
+    if (!cloudName || !uploadPreset) {
+      setFormError('Konfigurasi Cloudinary belum lengkap di file .env / Vercel.');
+      showToast({
+        type: 'error',
+        title: 'Konfigurasi Belum Ada',
+        message: 'Pastikan VITE_CLOUDINARY_CLOUD_NAME dan VITE_CLOUDINARY_UPLOAD_PRESET sudah diisi.',
+      });
+      return;
+    }
+
+    const isVideo = file.type.startsWith('video/');
+    const isImage = file.type.startsWith('image/');
+
+    if (!isImage && !isVideo) {
+      setFormError('Format file tidak didukung. Gunakan JPG, PNG, WebP, MP4, atau WebM.');
+      return;
+    }
+
+    const maxBytes = isVideo ? 25 * 1024 * 1024 : 5 * 1024 * 1024;
+    if (file.size > maxBytes) {
+      setFormError(
+        `Ukuran file terlalu besar. Maksimal ${isVideo ? '25 MB untuk video' : '5 MB untuk gambar'}.`
+      );
+      return;
+    }
+
+    setFormError('');
+    setIsUploading(true);
+    setUploadProgress(0);
+
+    const resourceType = isVideo ? 'video' : 'image';
+    const url = `https://api.cloudinary.com/v1_1/${cloudName}/${resourceType}/upload`;
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('upload_preset', uploadPreset);
+    formData.append('folder', 'lab_banners');
+
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', url, true);
+
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable) {
+        const percent = Math.round((event.loaded / event.total) * 100);
+        setUploadProgress(percent);
+      }
+    };
+
+    xhr.onload = () => {
+      setIsUploading(false);
+      setUploadProgress(0);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+
+      if (xhr.status >= 200 && xhr.status < 300) {
+        try {
+          const data = JSON.parse(xhr.responseText);
+          const secureUrl = data.secure_url as string;
+          setEditingSlide((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  type: isVideo ? 'video' : 'image',
+                  url: secureUrl,
+                }
+              : prev
+          );
+          setPreviewError(false);
+          showToast({
+            type: 'success',
+            title: 'Upload Berhasil',
+            message: `${isVideo ? 'Video' : 'Gambar'} berhasil diunggah ke Cloudinary.`,
+          });
+        } catch {
+          setFormError('Respons server Cloudinary tidak valid.');
+        }
+      } else {
+        console.error('Cloudinary upload error:', xhr.responseText);
+        setFormError('Gagal mengunggah ke Cloudinary. Cek kembali Cloud Name & Unsigned Upload Preset.');
+        showToast({
+          type: 'error',
+          title: 'Upload Gagal',
+          message: 'Tidak dapat mengunggah file ke Cloudinary.',
+        });
+      }
+    };
+
+    xhr.onerror = () => {
+      setIsUploading(false);
+      setUploadProgress(0);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      setFormError('Terjadi kesalahan jaringan saat mengunggah ke Cloudinary.');
+    };
+
+    xhr.send(formData);
+  };
+
   const handlePrev = () => {
     setCurrentIndex((prev) => (prev - 1 + slides.length) % slides.length);
   };
@@ -119,7 +226,7 @@ export const LabBannerSlideshow: React.FC = () => {
                 setIsEditorOpen(true);
               }}
               className="px-2.5 py-1 text-slate-600 hover:text-teal-800 hover:bg-teal-50 rounded-lg text-[11px] font-semibold transition-colors flex items-center gap-1 border border-slate-200/80 shadow-2xs"
-              title="Kelola & Ganti Link Foto/Video Banner (Khusus Admin)"
+              title="Kelola & Ganti Foto/Video Banner (Khusus Admin)"
             >
               <Settings className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Kelola Banner (Admin)</span>
@@ -302,7 +409,7 @@ export const LabBannerSlideshow: React.FC = () => {
                   <span>Pengaturan Banner Slideshow & Video Dashboard</span>
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Mendukung link Google Drive otomatis diubah ke Direct Link, serta foto/video landscape (16:9).
+                  Upload langsung ke Cloudinary CDN (disarankan) atau tempel URL gambar/video landscape (16:9).
                 </p>
               </div>
               <button
@@ -338,6 +445,46 @@ export const LabBannerSlideshow: React.FC = () => {
                     </button>
                   </div>
 
+                  {/* Upload Langsung ke Cloudinary CDN */}
+                  <div className="p-3.5 rounded-xl bg-teal-50/70 border border-dashed border-teal-300 space-y-2">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <div>
+                        <p className="font-bold text-teal-900 flex items-center gap-1.5">
+                          <Upload className="w-4 h-4 text-teal-600" />
+                          <span>Upload Langsung ke Cloudinary CDN</span>
+                        </p>
+                        <p className="text-[11px] text-slate-600 mt-0.5">
+                          Gambar (JPG/PNG/WebP maks 5 MB) atau Video (MP4/WebM maks 25 MB).
+                        </p>
+                      </div>
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept="image/*,video/mp4,video/webm"
+                        onChange={handleFileUpload}
+                        className="hidden"
+                      />
+                      <button
+                        type="button"
+                        disabled={isUploading}
+                        onClick={() => fileInputRef.current?.click()}
+                        className="px-3.5 py-2 bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 shrink-0 transition-colors cursor-pointer"
+                      >
+                        <Upload className="w-3.5 h-3.5" />
+                        <span>{isUploading ? `Mengunggah ${uploadProgress}%...` : 'Pilih File Media'}</span>
+                      </button>
+                    </div>
+
+                    {isUploading && (
+                      <div className="w-full bg-teal-200/70 rounded-full h-2 overflow-hidden">
+                        <div
+                          className="bg-teal-600 h-2 rounded-full transition-all duration-200"
+                          style={{ width: `${uploadProgress}%` }}
+                        />
+                      </div>
+                    )}
+                  </div>
+
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className="block font-semibold text-slate-700 mb-1">
@@ -353,7 +500,7 @@ export const LabBannerSlideshow: React.FC = () => {
                         }
                         className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl font-medium"
                       >
-                        <option value="image">Gambar Landscape (JPG/PNG/Google Drive)</option>
+                        <option value="image">Gambar Landscape (JPG/PNG/WebP/GDrive)</option>
                         <option value="video">Video Landscape (MP4/WebM)</option>
                       </select>
                     </div>
@@ -377,12 +524,18 @@ export const LabBannerSlideshow: React.FC = () => {
                   <div>
                     <div className="flex items-center justify-between mb-1">
                       <label className="font-semibold text-slate-700">
-                        URL Media (Link Foto / Google Drive / Video 16:9) *
+                        URL Media (Otomatis terisi saat upload / atau tempel link) *
                       </label>
+                      {editingSlide.url && editingSlide.url.includes('res.cloudinary.com') && (
+                        <span className="text-[10px] font-bold text-teal-800 bg-teal-100 px-2 py-0.5 rounded-full border border-teal-300 flex items-center gap-1">
+                          <ShieldCheck className="w-3 h-3 text-teal-600" />
+                          <span>Cloudinary CDN</span>
+                        </span>
+                      )}
                       {editingSlide.url && editingSlide.url.includes('lh3.googleusercontent.com/d/') && (
                         <span className="text-[10px] font-bold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-full border border-emerald-300 flex items-center gap-1">
                           <ShieldCheck className="w-3 h-3 text-emerald-600" />
-                          <span>Google Drive Direct Embed Aktif</span>
+                          <span>Google Drive Direct</span>
                         </span>
                       )}
                     </div>
@@ -396,31 +549,9 @@ export const LabBannerSlideshow: React.FC = () => {
                         setEditingSlide({ ...editingSlide, url: normalized });
                         setPreviewError(false);
                       }}
-                      placeholder="Tempelkan link Google Drive (https://drive.google.com/file/d/...) atau URL gambar"
+                      placeholder="https://... (otomatis terisi setelah upload file)"
                       className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl font-mono text-xs"
                     />
-
-                    <div className="mt-1.5 p-2.5 rounded-xl bg-teal-50/80 border border-teal-200/80 text-[11px] text-teal-950 space-y-1">
-                      <p className="font-bold flex items-center gap-1.5 text-teal-900">
-                        <Sparkles className="w-3.5 h-3.5 text-teal-600 shrink-0" />
-                        <span>Mendukung Format Direct Embed Google Drive Otomatis:</span>
-                      </p>
-                      <p className="text-slate-600 leading-relaxed">
-                        Anda dapat menempelkan link Google Drive biasa (misal:{' '}
-                        <code className="bg-white px-1 py-0.5 rounded border border-teal-200 font-mono text-[10px]">
-                          drive.google.com/file/d/ID/view
-                        </code>
-                        ), sistem akan otomatis mengubahnya menjadi format direct link{' '}
-                        <code className="bg-white px-1 py-0.5 rounded border border-teal-200 font-mono text-[10px] font-bold text-teal-800">
-                          https://lh3.googleusercontent.com/d/FILE_ID
-                        </code>
-                        .
-                      </p>
-                      <p className="text-amber-800 font-medium text-[10.5px]">
-                        * Catatan: Pastikan izin berbagi file di Google Drive sudah diatur ke{' '}
-                        <strong>"Siapa saja yang memiliki link"</strong> (Anyone with link) agar foto dapat tampil.
-                      </p>
-                    </div>
                   </div>
 
                   {editingSlide.url && editingSlide.type === 'image' && (
@@ -448,6 +579,22 @@ export const LabBannerSlideshow: React.FC = () => {
                             </span>
                           </div>
                         )}
+                      </div>
+                    </div>
+                  )}
+
+                  {editingSlide.url && editingSlide.type === 'video' && (
+                    <div className="space-y-1.5 pt-1">
+                      <span className="font-semibold text-slate-700 block">
+                        Pratinjau Video (16:9):
+                      </span>
+                      <div className="relative w-full h-36 rounded-xl overflow-hidden bg-slate-900 border border-slate-200">
+                        <video
+                          src={normalizeMediaUrl(editingSlide.url)}
+                          controls
+                          muted
+                          className="w-full h-full object-cover"
+                        />
                       </div>
                     </div>
                   )}
@@ -560,6 +707,7 @@ export const LabBannerSlideshow: React.FC = () => {
                     </button>
                     <button
                       type="button"
+                      disabled={isUploading}
                       onClick={() => {
                         if (!editingSlide.url.trim() || !editingSlide.title.trim()) {
                           setFormError('URL Media dan Judul Banner wajib diisi!');
@@ -596,7 +744,7 @@ export const LabBannerSlideshow: React.FC = () => {
                           message: `Banner "${normalizedSlide.title}" berhasil diperbarui.`,
                         });
                       }}
-                      className="px-4 py-1.5 bg-teal-800 hover:bg-teal-900 text-white rounded-xl font-bold flex items-center gap-1 shadow-xs"
+                      className="px-4 py-1.5 bg-teal-800 hover:bg-teal-900 disabled:opacity-60 text-white rounded-xl font-bold flex items-center gap-1 shadow-xs"
                     >
                       <Check className="w-3.5 h-3.5" />
                       <span>Simpan Slide Ini</span>
@@ -699,19 +847,6 @@ export const LabBannerSlideshow: React.FC = () => {
                         </div>
                       </div>
                     ))}
-                  </div>
-
-                  <div className="p-3.5 bg-teal-50/80 border border-teal-200/70 rounded-2xl text-[11px] text-teal-950 leading-relaxed space-y-1.5">
-                    <p className="font-bold flex items-center gap-1.5 text-teal-900">
-                      <Sparkles className="w-3.5 h-3.5 text-teal-600 shrink-0" />
-                      <span>Dukungan Foto Google Drive & Fallback Sains Modern:</span>
-                    </p>
-                    <p className="text-slate-700">
-                      1. <strong>Google Drive:</strong> Anda cukup menyalin tautan berbagi Google Drive foto kegiatan atau gedung laboratorium. Sistem otomatis mengubahnya ke direct embed link <code className="bg-white px-1 py-0.5 rounded border border-teal-200 font-mono text-[10px]">https://lh3.googleusercontent.com/d/FILE_ID</code>.
-                    </p>
-                    <p className="text-slate-700">
-                      2. <strong>Fallback Otomatis:</strong> Apabila link foto eksternal rusak, terhapus, atau izin belum dibuka, sistem secara otomatis menampilkan foto laboratorium sains modern dari Unsplash (sesuai tema lab Fisika, Kimia, Biologi, atau SMP) tanpa ada ruang kosong/blank.
-                    </p>
                   </div>
                 </div>
               )}
