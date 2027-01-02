@@ -1,6 +1,6 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { useInventory } from '../context/InventoryContext';
-import { UserAccount, LAB_DEFINITIONS } from '../types/inventory';
+import { LAB_DEFINITIONS } from '../types/inventory';
 import {
   X,
   Camera,
@@ -20,74 +20,149 @@ interface UserProfileModalProps {
   onClose: () => void;
 }
 
+const ALLOWED_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+const MAX_UPLOAD_BYTES = 3 * 1024 * 1024; // 3 MB input
+const MAX_DIMENSION = 400; // px (aman untuk avatar & hemat ruang Firestore/localStorage)
+const OUTPUT_QUALITY = 0.78;
+
+function compressImageToJpegDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Gagal membaca file gambar.'));
+    reader.onload = (e) => {
+      const src = e.target?.result as string;
+      if (!src) {
+        reject(new Error('Data gambar kosong.'));
+        return;
+      }
+
+      const img = new Image();
+      img.onerror = () => reject(new Error('File gambar tidak valid atau korup.'));
+      img.onload = () => {
+        let { width, height } = img;
+        if (width > MAX_DIMENSION || height > MAX_DIMENSION) {
+          const ratio = Math.min(MAX_DIMENSION / width, MAX_DIMENSION / height);
+          width = Math.round(width * ratio);
+          height = Math.round(height * ratio);
+        }
+
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          reject(new Error('Gagal memproses gambar.'));
+          return;
+        }
+
+        // Latar putih untuk PNG transparan agar tidak jadi hitam saat dikonversi ke JPEG
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, width, height);
+        ctx.drawImage(img, 0, 0, width, height);
+
+        const dataUrl = canvas.toDataURL('image/jpeg', OUTPUT_QUALITY);
+        resolve(dataUrl);
+      };
+      img.src = src;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 export const UserProfileModal: React.FC<UserProfileModalProps> = ({ isOpen, onClose }) => {
-  const { currentUser, updateCurrentUserPhoto, updateUserAccount, showToast } = useInventory();
+  const { currentUser, updateCurrentUserPhoto, updateUserAccount } = useInventory();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [previewPhoto, setPreviewPhoto] = useState<string | undefined>(currentUser?.avatarUrl);
   const [name, setName] = useState(currentUser?.name || '');
   const [phone, setPhone] = useState(currentUser?.phone || '');
   const [errorMsg, setErrorMsg] = useState('');
-
+  const [isProcessing, setIsProcessing] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (isOpen && currentUser) {
+      setPreviewPhoto(currentUser.avatarUrl);
+      setName(currentUser.name || '');
+      setPhone(currentUser.phone || '');
+      setErrorMsg('');
+      setIsProcessing(false);
+      setIsSubmitting(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  }, [isOpen, currentUser]);
 
   if (!isOpen || !currentUser) return null;
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     setErrorMsg('');
     const file = e.target.files?.[0];
     if (!file) return;
 
-    // Check size (< 3MB)
-    if (file.size > 3 * 1024 * 1024) {
-      setErrorMsg('Ukuran file foto maksimal 3MB.');
+    if (file.size > MAX_UPLOAD_BYTES) {
+      setErrorMsg('Ukuran file foto maksimal 3 MB.');
+      e.target.value = '';
       return;
     }
 
-    // Check type (jpg/png/webp)
-    if (!file.type.startsWith('image/')) {
-      setErrorMsg('Format file harus berupa gambar (JPG, PNG, atau WebP).');
+    const fileType = file.type.toLowerCase();
+    const isAllowedExt = /\.(jpe?g|png|webp)$/i.test(file.name);
+    if (!ALLOWED_TYPES.includes(fileType) && !isAllowedExt) {
+      setErrorMsg('Format file harus berupa gambar (JPG, JPEG, PNG, atau WebP).');
+      e.target.value = '';
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const dataUrl = event.target?.result as string;
-      if (dataUrl) {
-        setPreviewPhoto(dataUrl);
-      }
-    };
-    reader.readAsDataURL(file);
+    setIsProcessing(true);
+    try {
+      const compressedDataUrl = await compressImageToJpegDataUrl(file);
+      setPreviewPhoto(compressedDataUrl);
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : 'Gagal memproses foto. Coba gunakan gambar lain.'
+      );
+      e.target.value = '';
+    } finally {
+      setIsProcessing(false);
+    }
   };
 
   const handleRemovePhoto = () => {
     setPreviewPhoto('');
+    setErrorMsg('');
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
-    if (isSubmitting) return;
+    if (isSubmitting || isProcessing) return;
 
     if (!name.trim()) {
       setErrorMsg('Nama lengkap tidak boleh kosong.');
       return;
     }
 
+    setErrorMsg('');
     setIsSubmitting(true);
 
-    // Save photo
-    if (previewPhoto !== undefined) {
-      updateCurrentUserPhoto(previewPhoto);
+    try {
+      if (previewPhoto !== undefined && previewPhoto !== currentUser.avatarUrl) {
+        const result = updateCurrentUserPhoto(previewPhoto);
+        if (result && !result.success) {
+          setErrorMsg(result.message || 'Gagal menyimpan foto profil.');
+          return;
+        }
+      }
+
+      updateUserAccount(currentUser.id, {
+        name: name.trim(),
+        phone: phone.trim(),
+      });
+
+      onClose();
+    } finally {
+      setIsSubmitting(false);
     }
-
-    // Save personal info
-    updateUserAccount(currentUser.id, {
-      name: name.trim(),
-      phone: phone.trim(),
-    });
-
-    onClose();
   };
 
   return (
@@ -105,6 +180,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ isOpen, onCl
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
             className="text-slate-400 hover:text-white p-1 rounded-lg"
           >
@@ -137,18 +213,19 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ isOpen, onCl
 
               <button
                 type="button"
+                disabled={isProcessing}
                 onClick={() => fileInputRef.current?.click()}
-                className="absolute inset-0 bg-slate-950/50 rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center text-white text-[10px] font-bold gap-1 cursor-pointer"
+                className="absolute inset-0 bg-slate-950/50 rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center text-white text-[10px] font-bold gap-1 cursor-pointer disabled:cursor-wait"
               >
                 <Camera className="w-5 h-5 text-teal-300" />
-                <span>Ganti Foto</span>
+                <span>{isProcessing ? 'Memproses...' : 'Ganti Foto'}</span>
               </button>
             </div>
 
             <input
               ref={fileInputRef}
               type="file"
-              accept="image/png, image/jpeg, image/webp"
+              accept="image/jpeg, image/jpg, image/png, image/webp, .jpg, .jpeg, .png, .webp"
               onChange={handleFileChange}
               className="hidden"
             />
@@ -156,18 +233,20 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ isOpen, onCl
             <div className="flex items-center gap-2">
               <button
                 type="button"
+                disabled={isProcessing}
                 onClick={() => fileInputRef.current?.click()}
-                className="px-3 py-1.5 bg-white hover:bg-slate-100 text-slate-700 font-bold rounded-xl border border-slate-200 shadow-2xs flex items-center gap-1.5 transition-colors"
+                className="px-3 py-1.5 bg-white hover:bg-slate-100 text-slate-700 font-bold rounded-xl border border-slate-200 shadow-2xs flex items-center gap-1.5 transition-colors disabled:opacity-60"
               >
                 <Upload className="w-3.5 h-3.5 text-teal-700" />
-                <span>Pilih Foto (JPG/PNG)</span>
+                <span>{isProcessing ? 'Mengompres...' : 'Pilih Foto (JPG/JPEG/PNG)'}</span>
               </button>
 
               {previewPhoto && (
                 <button
                   type="button"
+                  disabled={isProcessing}
                   onClick={handleRemovePhoto}
-                  className="px-2.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold rounded-xl border border-rose-200 flex items-center gap-1 transition-colors"
+                  className="px-2.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold rounded-xl border border-rose-200 flex items-center gap-1 transition-colors disabled:opacity-60"
                   title="Hapus foto profil dan gunakan inisial default"
                 >
                   <Trash2 className="w-3.5 h-3.5 text-rose-600" />
@@ -177,7 +256,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ isOpen, onCl
             </div>
 
             <p className="text-[10px] text-slate-400 text-center">
-              Maksimal 3MB. Format yang didukung: PNG, JPG, JPEG, WebP.
+              Maksimal 3MB (otomatis dikompres agar ringan & anti error). Format: JPG, JPEG, PNG, WebP.
             </p>
           </div>
 
@@ -257,14 +336,14 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ isOpen, onCl
             <button
               type="button"
               onClick={onClose}
-              disabled={isSubmitting}
+              disabled={isSubmitting || isProcessing}
               className="px-4 py-2 border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold rounded-xl transition-colors disabled:opacity-50"
             >
               Batal
             </button>
             <button
               type="submit"
-              disabled={isSubmitting}
+              disabled={isSubmitting || isProcessing}
               className="px-5 py-2 bg-gradient-to-r from-teal-700 to-emerald-700 hover:from-teal-800 hover:to-emerald-800 disabled:opacity-60 text-white font-bold rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer disabled:cursor-not-allowed"
             >
               <Check className="w-4 h-4" />
