@@ -44,7 +44,6 @@ interface TopBarProps {
   onOpenProfileModal?: () => void;
   isSidebarCollapsed?: boolean;
   onToggleSidebar?: () => void;
-  // Real-Time Universal Search Props
   searchQuery: string;
   setSearchQuery: (q: string) => void;
   isSearchOpen: boolean;
@@ -91,7 +90,6 @@ export const TopBar: React.FC<TopBarProps> = ({
   const listContainerRef = useRef<HTMLDivElement>(null);
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
-  // Title / Breadcrumb lookup (Bahasa Indonesia Baku)
   const getTabInfo = (tab: string) => {
     switch (tab) {
       case 'dashboard':
@@ -102,8 +100,12 @@ export const TopBar: React.FC<TopBarProps> = ({
         return { title: 'Inventaris & Stok', category: 'Katalog Barang & Mutasi' };
       case 'loans':
         return { title: 'Peminjaman & Pengembalian Alat', category: 'Sirkulasi & Kendali Harian' };
+      case 'calibration':
+        return { title: 'Kalibrasi Alat', category: 'Presisi & Kelayakan Alat' };
       case 'practicum':
         return { title: 'Jadwal & Jurnal Praktikum', category: 'Buku Kendali & Absensi' };
+      case 'eraport':
+        return { title: 'Rekap E-Raport', category: 'Penilaian Akhir Praktikum' };
       case 'students':
         return { title: 'Data Siswa & Kelas', category: 'Rombel & Anggota Lab' };
       case 'reports':
@@ -117,7 +119,6 @@ export const TopBar: React.FC<TopBarProps> = ({
 
   const currentInfo = getTabInfo(activeTab);
 
-  // Close search dropdown on click outside
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (
@@ -136,7 +137,6 @@ export const TopBar: React.FC<TopBarProps> = ({
     };
   }, [isSearchOpen, setIsSearchOpen]);
 
-  // Fallback mock items if context inventory items are not yet populated
   const effectiveInventoryItems = useMemo(() => {
     if (items && items.length > 0) return items;
     return MOCK_FALLBACK_LAB_ITEMS;
@@ -192,11 +192,9 @@ export const TopBar: React.FC<TopBarProps> = ({
     }
   };
 
-  // Compile real-time Universal Search Index
   const searchResults = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
 
-    // 1. Actions index
     const actionsResults = SEARCH_ACTIONS.filter((act) => {
       if (!q) return true;
       return (
@@ -208,7 +206,7 @@ export const TopBar: React.FC<TopBarProps> = ({
       id: act.id,
       type: 'ACTION' as const,
       category: 'ACTIONS' as const,
-      categoryLabel: '🚀 AKSI CEPAT & TOMBOL',
+      categoryLabel: 'AKSI CEPAT & TOMBOL',
       title: act.title,
       subtitle: act.description,
       meta: act.badge,
@@ -222,7 +220,6 @@ export const TopBar: React.FC<TopBarProps> = ({
       actionId: act.actionId,
     }));
 
-    // 2. Menus index
     const menusResults = SEARCH_MENUS.filter((menu) => {
       if (!isAdmin && menu.route === 'settings') return false;
       if (!q) return true;
@@ -235,21 +232,20 @@ export const TopBar: React.FC<TopBarProps> = ({
       id: menu.id,
       type: 'MENU' as const,
       category: 'MENUS' as const,
-      categoryLabel: '📁 MENU & HALAMAN',
+      categoryLabel: 'MENU & HALAMAN',
       title: menu.title,
       subtitle: menu.description,
       meta: menu.category,
       badge: {
         text: menu.category,
         bg: 'bg-slate-100',
-        textCol: 'text-slate-800',
+        textCol: 'text-slate-700',
         borderCol: 'border-slate-200',
       },
       icon: getMenuIcon(menu.route),
       route: menu.route,
     }));
 
-    // 3. Inventory Items index (Alat, Zat Kimia, Reagen)
     const itemsResults = effectiveInventoryItems
       .filter((item: any) => {
         if (!q) {
@@ -292,15 +288,15 @@ export const TopBar: React.FC<TopBarProps> = ({
           id: `item-${item.id}`,
           type: 'ITEM' as const,
           category: 'ITEMS' as const,
-          categoryLabel: '📦 DATA INVENTARIS & ALAT/BAHAN',
+          categoryLabel: 'DATA INVENTARIS & ALAT/BAHAN',
           title: name,
           subtitle: `Kode: ${code} · ${category} · Lokasi: ${rack || '-'}`,
           meta: `Stok: ${stock} ${unit}`,
           badge: {
             text: isLow ? `Stok Kritis (${labShort})` : labShort,
-            bg: isLow ? 'bg-amber-100' : 'bg-slate-100',
-            textCol: isLow ? 'text-amber-900 font-bold' : 'text-slate-700',
-            borderCol: isLow ? 'border-amber-300' : 'border-slate-200',
+            bg: isLow ? 'bg-amber-50' : 'bg-slate-100',
+            textCol: isLow ? 'text-amber-800 font-semibold' : 'text-slate-700',
+            borderCol: isLow ? 'border-amber-200' : 'border-slate-200',
           },
           icon: isLow ? (
             <AlertTriangle className="w-4 h-4 text-amber-600" />
@@ -311,7 +307,6 @@ export const TopBar: React.FC<TopBarProps> = ({
         };
       });
 
-    // 4. Practicum index (Jadwal & Jurnal)
     const practicumResults = (labActivities || [])
       .filter((act) => {
         if (!q) return false;
@@ -334,14 +329,14 @@ export const TopBar: React.FC<TopBarProps> = ({
           id: `practicum-${act.id}`,
           type: 'PRACTICUM' as const,
           category: 'PRACTICUM' as const,
-          categoryLabel: '📅 JADWAL & JURNAL PRAKTIKUM',
+          categoryLabel: 'JADWAL & JURNAL PRAKTIKUM',
           title: act.judul_percobaan,
           subtitle: `Guru: ${act.nama_guru || '-'} · ${act.tanggal_kegiatan} · Kelas #${act.kelas_id}`,
           meta: `${matchedClass?.nama_kelas || 'Kelas'}`,
           badge: {
             text: labShort,
             bg: 'bg-amber-50',
-            textCol: 'text-amber-900 font-bold',
+            textCol: 'text-amber-800 font-semibold',
             borderCol: 'border-amber-200',
           },
           icon: <BookOpen className="w-4 h-4 text-amber-700" />,
@@ -349,7 +344,6 @@ export const TopBar: React.FC<TopBarProps> = ({
         };
       });
 
-    // 5. Students index
     const studentsResults = (students || [])
       .filter((s) => {
         if (!q) return false;
@@ -369,14 +363,14 @@ export const TopBar: React.FC<TopBarProps> = ({
           id: `student-${s.id}`,
           type: 'STUDENT' as const,
           category: 'STUDENTS' as const,
-          categoryLabel: '👥 DATA SISWA & KELAS',
+          categoryLabel: 'DATA SISWA & KELAS',
           title: s.nama_siswa,
           subtitle: `NISN: ${s.nisn || '-'} · ${matchedClass?.nama_kelas || 'Santri Lab'}`,
           meta: `Kelas ${matchedClass?.nama_kelas || '-'}`,
           badge: {
             text: matchedClass?.nama_kelas || 'Siswa',
             bg: 'bg-sky-50',
-            textCol: 'text-sky-900',
+            textCol: 'text-sky-800',
             borderCol: 'border-sky-200',
           },
           icon: <Users className="w-4 h-4 text-sky-700" />,
@@ -397,13 +391,11 @@ export const TopBar: React.FC<TopBarProps> = ({
     ];
   }, [searchQuery, effectiveInventoryItems, labActivities, classes, students, isAdmin]);
 
-  // Filter by category tab
   const filteredResults = useMemo(() => {
     if (selectedCategoryTab === 'ALL') return searchResults;
     return searchResults.filter((r) => r.category === selectedCategoryTab);
   }, [searchResults, selectedCategoryTab]);
 
-  // Grouped results for section rendering
   const groupedResults = useMemo(() => {
     const groups: { [key: string]: typeof filteredResults } = {};
     filteredResults.forEach((item) => {
@@ -415,7 +407,6 @@ export const TopBar: React.FC<TopBarProps> = ({
     return groups;
   }, [filteredResults]);
 
-  // Flattened for keyboard traversal
   const flattenedList = useMemo(() => {
     const list: typeof filteredResults = [];
     const order = ['ACTIONS', 'MENUS', 'ITEMS', 'PRACTICUM', 'STUDENTS'];
@@ -427,7 +418,6 @@ export const TopBar: React.FC<TopBarProps> = ({
     return list;
   }, [groupedResults]);
 
-  // Handle keyboard events in input
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'ArrowDown') {
       e.preventDefault();
@@ -457,17 +447,16 @@ export const TopBar: React.FC<TopBarProps> = ({
 
   return (
     <>
-      {/* Backdrop overlay when search is open */}
       {isSearchOpen && (
         <div
-          className="fixed inset-0 bg-slate-900/35 backdrop-blur-[1px] z-30 transition-opacity"
+          className="fixed inset-0 bg-slate-900/20 backdrop-blur-[1px] z-30 transition-opacity"
           onClick={() => setIsSearchOpen(false)}
         />
       )}
 
-      <header className="no-print relative h-16 sm:h-18 bg-[#0A192F] text-white border-b border-slate-800/90 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3 sm:gap-4 shrink-0 shadow-md z-40">
-        {/* Left: Sidebar Toggle Button (Mobile & Desktop) & Title / Breadcrumb */}
-        <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+      <header className="no-print relative h-16 bg-white border-b border-slate-200/80 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3 sm:gap-4 shrink-0 z-40">
+        {/* Left: Sidebar Toggle & Breadcrumb Title */}
+        <div className="flex items-center gap-3 min-w-0">
           <button
             onClick={() => {
               if (window.innerWidth >= 1024) {
@@ -476,69 +465,54 @@ export const TopBar: React.FC<TopBarProps> = ({
                 onOpenMobileSidebar();
               }
             }}
-            className="p-2 rounded-xl text-slate-300 hover:text-white hover:bg-slate-800/90 border border-slate-700/80 transition-all shrink-0 group"
-            title="Buka / Kecilkan Navigasi Sidebar (☰)"
+            className="p-2 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-100 border border-slate-200 transition-colors shrink-0 lg:hidden"
+            title="Buka Navigasi"
           >
-            <Menu className="w-5 h-5 text-amber-400 group-hover:scale-105 transition-transform" />
+            <Menu className="w-5 h-5" />
           </button>
 
           <div className="flex flex-col min-w-0">
             <div className="flex items-center gap-2">
-              <span className="text-[11px] font-bold text-teal-400 uppercase tracking-wider hidden sm:inline">
-                {currentInfo.category}
-              </span>
-              <span className="text-slate-600 hidden sm:inline">/</span>
-              <h1 className="text-sm sm:text-base font-extrabold text-white truncate tracking-tight">
+              <h1 className="text-base sm:text-lg font-semibold text-slate-900 truncate tracking-tight">
                 {currentInfo.title}
               </h1>
+              <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md bg-slate-100 text-slate-500 text-[11px] font-medium">
+                {currentInfo.category}
+              </span>
             </div>
-            <span className="text-[10px] sm:text-[11px] font-medium text-slate-400 truncate max-w-[180px] sm:max-w-xs md:max-w-md">
-              Laboratorium IPA Terpadu SMP dan SMA IT Ar-Rahmah Cendekia
+            <span className="text-[11px] text-slate-500 truncate max-w-[200px] sm:max-w-md hidden sm:block">
+              Laboratorium IPA Terpadu SMP &amp; SMA IT Ar-Rahmah Cendekia
             </span>
           </div>
         </div>
 
-        {/* Center/Right: School Level Filter, UNIVERSAL REALTIME SEARCH, QR, Bell, Profile */}
-        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-          <div className="hidden md:flex items-center p-1 bg-slate-900/90 rounded-xl border border-slate-700/80 shadow-2xs">
-            <button
-              onClick={() => setSchoolLevelFilter('ALL')}
-              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all ${
-                schoolLevelFilter === 'ALL'
-                  ? 'bg-slate-800 text-white shadow-2xs'
-                  : 'text-slate-400 hover:text-white'
-              }`}
-              title="Tampilkan seluruh data Terpadu (SMP dan SMA)"
-            >
-              Terpadu
-            </button>
-            <button
-              onClick={() => setSchoolLevelFilter('SMP')}
-              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all ${
-                schoolLevelFilter === 'SMP'
-                  ? 'bg-gradient-to-r from-teal-600 to-emerald-600 text-white shadow-2xs'
-                  : 'text-slate-400 hover:text-white'
-              }`}
-              title="Filter khusus jenjang SMP IT"
-            >
-              SMP
-            </button>
-            <button
-              onClick={() => setSchoolLevelFilter('SMA')}
-              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all ${
-                schoolLevelFilter === 'SMA'
-                  ? 'bg-gradient-to-r from-teal-600 to-emerald-600 text-white shadow-2xs'
-                  : 'text-slate-400 hover:text-white'
-              }`}
-              title="Filter khusus jenjang SMA IT"
-            >
-              SMA
-            </button>
+        {/* Right: Filter, Search, QR, Bell, User Menu */}
+        <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+          {/* School Level Filter (Clean Segmented Control) */}
+          <div className="hidden md:flex items-center p-0.5 bg-slate-100 rounded-lg border border-slate-200/70">
+            {(['ALL', 'SMP', 'SMA'] as const).map((level) => {
+              const label = level === 'ALL' ? 'Terpadu' : level;
+              const active = schoolLevelFilter === level;
+              return (
+                <button
+                  key={level}
+                  onClick={() => setSchoolLevelFilter(level)}
+                  className={`px-3 py-1 rounded-md text-xs font-medium transition-all cursor-pointer ${
+                    active
+                      ? 'bg-white text-slate-900 shadow-xs font-semibold'
+                      : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  {label}
+                </button>
+              );
+            })}
           </div>
 
+          {/* Universal Search */}
           <div ref={searchContainerRef} className="relative">
-            <div className="relative flex items-center w-48 sm:w-64 lg:w-80">
-              <Search className="w-3.5 h-3.5 absolute left-3 text-teal-400 pointer-events-none" />
+            <div className="relative flex items-center w-44 sm:w-60 lg:w-72">
+              <Search className="w-4 h-4 absolute left-3 text-slate-400 pointer-events-none" />
               <input
                 ref={searchInputRef}
                 type="text"
@@ -553,8 +527,8 @@ export const TopBar: React.FC<TopBarProps> = ({
                   setSelectedIndex(0);
                 }}
                 onKeyDown={handleKeyDown}
-                placeholder="Cari alat, menu, aksi... (Ctrl+K)"
-                className="w-full pl-8 pr-14 py-1.5 bg-slate-900/90 hover:bg-slate-800/90 focus:bg-slate-950 border border-slate-700/90 focus:border-teal-400 rounded-xl text-xs font-medium text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-400/20 transition-all shadow-2xs"
+                placeholder="Cari alat, menu... (Ctrl+K)"
+                className="w-full pl-9 pr-12 py-1.5 bg-slate-50 hover:bg-slate-100/80 focus:bg-white border border-slate-200 focus:border-teal-600 rounded-lg text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-600/15 transition-all"
               />
 
               {searchQuery ? (
@@ -564,130 +538,64 @@ export const TopBar: React.FC<TopBarProps> = ({
                     setSearchQuery('');
                     searchInputRef.current?.focus();
                   }}
-                  className="absolute right-2 p-1 text-slate-400 hover:text-white rounded-md hover:bg-slate-800 transition-colors"
+                  className="absolute right-2 p-1 text-slate-400 hover:text-slate-700 rounded-md"
                   title="Hapus pencarian"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
               ) : (
-                <div className="hidden sm:flex items-center gap-0.5 absolute right-2 px-1.5 py-0.5 bg-slate-800 border border-slate-700 rounded text-[10px] font-mono font-bold text-slate-400 shadow-2xs pointer-events-none">
-                  <span>Ctrl</span>
-                  <span>K</span>
+                <div className="hidden sm:flex items-center gap-0.5 absolute right-2 px-1.5 py-0.5 bg-white border border-slate-200 rounded text-[10px] font-mono text-slate-400 pointer-events-none">
+                  <span>⌘K</span>
                 </div>
               )}
             </div>
 
             {isSearchOpen && (
-              <div className="absolute right-0 sm:right-auto sm:left-0 mt-2 w-[92vw] max-w-[92vw] sm:w-[540px] lg:w-[680px] bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden z-50 animate-in fade-in zoom-in-95 duration-150 flex flex-col max-h-[75vh]">
+              <div className="absolute right-0 mt-2 w-[92vw] max-w-[92vw] sm:w-[540px] lg:w-[660px] bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden z-50 flex flex-col max-h-[75vh]">
                 <div className="px-3 py-2 bg-slate-50 border-b border-slate-200/80 flex items-center gap-1.5 overflow-x-auto no-scrollbar text-xs">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedCategoryTab('ALL');
-                      setSelectedIndex(0);
-                    }}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap transition-all ${
-                      selectedCategoryTab === 'ALL'
-                        ? 'bg-slate-900 text-white shadow-2xs'
-                        : 'bg-white text-slate-600 hover:text-slate-900 border border-slate-200/80'
-                    }`}
-                  >
-                    Semua ({searchResults.length})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedCategoryTab('ACTIONS');
-                      setSelectedIndex(0);
-                    }}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap transition-all ${
-                      selectedCategoryTab === 'ACTIONS'
-                        ? 'bg-emerald-800 text-white shadow-2xs'
-                        : 'bg-white text-slate-600 hover:text-slate-900 border border-slate-200/80'
-                    }`}
-                  >
-                    🚀 Aksi Cepat
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedCategoryTab('MENUS');
-                      setSelectedIndex(0);
-                    }}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap transition-all ${
-                      selectedCategoryTab === 'MENUS'
-                        ? 'bg-teal-800 text-white shadow-2xs'
-                        : 'bg-white text-slate-600 hover:text-slate-900 border border-slate-200/80'
-                    }`}
-                  >
-                    📁 Menu Navigasi
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedCategoryTab('ITEMS');
-                      setSelectedIndex(0);
-                    }}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap transition-all ${
-                      selectedCategoryTab === 'ITEMS'
-                        ? 'bg-emerald-700 text-white shadow-2xs'
-                        : 'bg-white text-slate-600 hover:text-slate-900 border border-slate-200/80'
-                    }`}
-                  >
-                    📦 Inventaris Alat & Zat
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedCategoryTab('PRACTICUM');
-                      setSelectedIndex(0);
-                    }}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap transition-all ${
-                      selectedCategoryTab === 'PRACTICUM'
-                        ? 'bg-amber-700 text-white shadow-2xs'
-                        : 'bg-white text-slate-600 hover:text-slate-900 border border-slate-200/80'
-                    }`}
-                  >
-                    📅 Jadwal & Jurnal
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedCategoryTab('STUDENTS');
-                      setSelectedIndex(0);
-                    }}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap transition-all ${
-                      selectedCategoryTab === 'STUDENTS'
-                        ? 'bg-sky-800 text-white shadow-2xs'
-                        : 'bg-white text-slate-600 hover:text-slate-900 border border-slate-200/80'
-                    }`}
-                  >
-                    👥 Data Siswa
-                  </button>
+                  {([
+                    { id: 'ALL', label: `Semua (${searchResults.length})` },
+                    { id: 'ACTIONS', label: 'Aksi Cepat' },
+                    { id: 'MENUS', label: 'Menu' },
+                    { id: 'ITEMS', label: 'Inventaris' },
+                    { id: 'PRACTICUM', label: 'Jadwal' },
+                    { id: 'STUDENTS', label: 'Siswa' },
+                  ] as const).map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedCategoryTab(tab.id);
+                        setSelectedIndex(0);
+                      }}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-medium whitespace-nowrap transition-all cursor-pointer ${
+                        selectedCategoryTab === tab.id
+                          ? 'bg-[#0B2229] text-white'
+                          : 'bg-white text-slate-600 hover:text-slate-900 border border-slate-200'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
                 </div>
 
-                <div ref={listContainerRef} className="flex-1 overflow-y-auto p-2 sm:p-3 space-y-3">
+                <div ref={listContainerRef} className="flex-1 overflow-y-auto p-2.5 space-y-3">
                   {flattenedList.length === 0 ? (
                     <div className="py-10 text-center space-y-2">
-                      <div className="w-10 h-10 mx-auto rounded-xl bg-slate-100 flex items-center justify-center text-slate-400">
-                        <Search className="w-5 h-5" />
-                      </div>
-                      <p className="text-xs font-bold text-slate-700">
+                      <Search className="w-6 h-6 mx-auto text-slate-300" />
+                      <p className="text-xs font-medium text-slate-700">
                         Tidak ada hasil yang cocok dengan "{searchQuery}"
-                      </p>
-                      <p className="text-[11px] text-slate-400 max-w-xs mx-auto">
-                        Coba gunakan kata kunci lain seperti Fisika, Kimia, Mikroskop, Asam, Jangka Sorong, atau Tambah Barang.
                       </p>
                     </div>
                   ) : (
                     (() => {
                       let runningIdx = 0;
                       const order = [
-                        { key: 'ACTIONS', label: '🚀 AKSI CEPAT & TOMBOL' },
-                        { key: 'MENUS', label: '📁 MENU & HALAMAN SISTEM' },
-                        { key: 'ITEMS', label: '📦 DATA INVENTARIS & ALAT/BAHAN' },
-                        { key: 'PRACTICUM', label: '📅 JADWAL & JURNAL PRAKTIKUM' },
-                        { key: 'STUDENTS', label: '👥 DATA SISWA & KELAS' },
+                        { key: 'ACTIONS', label: 'Aksi Cepat & Tombol' },
+                        { key: 'MENUS', label: 'Menu & Halaman' },
+                        { key: 'ITEMS', label: 'Data Inventaris & Alat/Bahan' },
+                        { key: 'PRACTICUM', label: 'Jadwal & Jurnal Praktikum' },
+                        { key: 'STUDENTS', label: 'Data Siswa & Kelas' },
                       ];
 
                       return order.map(({ key, label }) => {
@@ -696,11 +604,9 @@ export const TopBar: React.FC<TopBarProps> = ({
 
                         return (
                           <div key={key} className="space-y-1">
-                            <div className="flex items-center justify-between px-2 text-[10px] font-bold text-slate-600 uppercase tracking-wider">
+                            <div className="flex items-center justify-between px-2 text-[10px] font-semibold text-slate-400 uppercase tracking-wider">
                               <span>{label}</span>
-                              <span className="font-mono text-[9.5px] text-slate-400">
-                                {itemsInGroup.length} hasil
-                              </span>
+                              <span className="font-mono text-[10px]">{itemsInGroup.length}</span>
                             </div>
 
                             <div className="space-y-1">
@@ -717,38 +623,32 @@ export const TopBar: React.FC<TopBarProps> = ({
                                     type="button"
                                     onClick={() => onSelectSearchResult(item)}
                                     onMouseEnter={() => setSelectedIndex(currentIndex)}
-                                    className={`w-full text-left p-2.5 rounded-xl border transition-all flex items-center justify-between gap-2.5 group cursor-pointer ${
+                                    className={`w-full text-left p-2.5 rounded-xl border transition-all flex items-center justify-between gap-2.5 cursor-pointer ${
                                       isSelected
-                                        ? 'bg-teal-50/90 border-teal-400 ring-2 ring-teal-500/30 text-teal-950 shadow-xs'
+                                        ? 'bg-teal-50/70 border-teal-300 text-slate-900'
                                         : 'bg-white hover:bg-slate-50 border-slate-100 text-slate-800'
                                     }`}
                                   >
                                     <div className="flex items-start gap-2.5 min-w-0 flex-1">
-                                      <div
-                                        className={`p-1.5 rounded-lg shrink-0 mt-0.5 border shadow-2xs ${
-                                          isSelected
-                                            ? 'bg-white text-teal-800 border-teal-300'
-                                            : 'bg-slate-100 text-slate-700 border-slate-200'
-                                        }`}
-                                      >
+                                      <div className="p-1.5 rounded-lg bg-slate-100 border border-slate-200/70 shrink-0 mt-0.5">
                                         {item.icon}
                                       </div>
 
                                       <div className="min-w-0 flex-1">
                                         <div className="flex items-center gap-1.5 flex-wrap">
-                                          <span className="text-xs font-bold text-slate-900 group-hover:text-teal-900 truncate">
+                                          <span className="text-xs font-semibold text-slate-900 truncate">
                                             {item.title}
                                           </span>
                                           {item.badge && (
                                             <span
-                                              className={`px-1.5 py-0.2 rounded text-[9.5px] font-bold border ${item.badge.bg} ${item.badge.textCol} ${item.badge.borderCol}`}
+                                              className={`px-1.5 py-0.5 rounded text-[10px] font-medium border ${item.badge.bg} ${item.badge.textCol} ${item.badge.borderCol}`}
                                             >
                                               {item.badge.text}
                                             </span>
                                           )}
                                         </div>
                                         {item.subtitle && (
-                                          <p className="text-[10.5px] text-slate-500 truncate mt-0.5">
+                                          <p className="text-[11px] text-slate-500 truncate mt-0.5">
                                             {item.subtitle}
                                           </p>
                                         )}
@@ -761,15 +661,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                                           {item.meta}
                                         </span>
                                       )}
-                                      <div
-                                        className={`w-6 h-6 rounded-lg flex items-center justify-center transition-all ${
-                                          isSelected
-                                            ? 'bg-teal-700 text-white'
-                                            : 'text-slate-300 group-hover:text-slate-500'
-                                        }`}
-                                      >
-                                        <ArrowRight className="w-3.5 h-3.5" />
-                                      </div>
+                                      <ArrowRight className="w-3.5 h-3.5 text-slate-300" />
                                     </div>
                                   </button>
                                 );
@@ -783,111 +675,82 @@ export const TopBar: React.FC<TopBarProps> = ({
                 </div>
 
                 <div className="px-3 py-2 bg-slate-50 border-t border-slate-200 flex items-center justify-between text-[10px] text-slate-500">
-                  <div className="flex items-center gap-2">
-                    <span>
-                      <kbd className="px-1 py-0.5 bg-white border border-slate-200 rounded font-mono font-bold">
-                        ↑
-                      </kbd>{' '}
-                      <kbd className="px-1 py-0.5 bg-white border border-slate-200 rounded font-mono font-bold">
-                        ↓
-                      </kbd>{' '}
-                      Navigasi
-                    </span>
-                    <span>
-                      <kbd className="px-1.5 py-0.5 bg-white border border-slate-200 rounded font-mono font-bold">
-                        Enter
-                      </kbd>{' '}
-                      Meluncur
-                    </span>
-                    <span>
-                      <kbd className="px-1.5 py-0.5 bg-white border border-slate-200 rounded font-mono font-bold">
-                        Esc
-                      </kbd>{' '}
-                      Tutup
-                    </span>
-                  </div>
-                  <span className="font-semibold text-teal-800 hidden sm:inline">
-                    Universal Global Search · Realtime
-                  </span>
+                  <span>Gunakan ↑ ↓ untuk navigasi, Enter untuk memilih, Esc untuk menutup</span>
+                  <span className="font-medium text-teal-800 hidden sm:inline">Realtime Search</span>
                 </div>
               </div>
             )}
           </div>
 
+          {/* QR Scanner Button (Clean Outline) */}
           <button
             onClick={onOpenQRScanner}
-            className="min-h-[36px] px-2.5 sm:px-3 py-1.5 rounded-xl border border-teal-500/40 bg-teal-500/15 hover:bg-teal-500/25 text-teal-300 transition-colors flex items-center gap-1.5 font-bold text-xs shadow-2xs cursor-pointer"
+            className="h-9 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 transition-colors flex items-center gap-1.5 font-medium text-xs cursor-pointer"
             title="Pindai QR Code Alat/Bahan"
           >
-            <QrCode className="w-4 h-4 text-teal-400" />
+            <QrCode className="w-4 h-4 text-teal-700" />
             <span className="hidden md:inline">Pindai QR</span>
           </button>
 
+          {/* Low Stock Notification Bell */}
           <button
             onClick={onOpenLowStockModal}
-            className={`relative min-h-[36px] min-w-[36px] p-2 rounded-xl border transition-colors flex items-center justify-center shadow-2xs ${
+            className={`relative h-9 w-9 rounded-lg border transition-colors flex items-center justify-center cursor-pointer ${
               lowStockItems.length > 0
-                ? 'border-amber-500/50 bg-amber-500/20 text-amber-300 hover:bg-amber-500/30'
-                : 'border-slate-700/80 text-slate-400 hover:text-white hover:bg-slate-800'
+                ? 'border-amber-200 bg-amber-50/70 text-amber-700 hover:bg-amber-100/70'
+                : 'border-slate-200 bg-white text-slate-500 hover:text-slate-800 hover:bg-slate-50'
             }`}
             title="Peringatan Stok Minimum"
           >
             <Bell className="w-4 h-4" />
             {lowStockItems.length > 0 && (
-              <span className="absolute -top-1 -right-1 bg-amber-500 text-slate-950 font-mono text-[10px] font-extrabold w-4 h-4 rounded-full flex items-center justify-center border-2 border-[#0A192F] tabular-nums shadow-xs">
+              <span className="absolute -top-1 -right-1 bg-amber-600 text-white font-mono text-[9.5px] font-bold min-w-[18px] h-[18px] px-1 rounded-full flex items-center justify-center border-2 border-white tabular-nums">
                 {lowStockItems.length}
               </span>
             )}
           </button>
 
+          {/* User Profile Dropdown */}
           <div className="relative">
             <button
               onClick={() => setShowUserMenu(!showUserMenu)}
-              className="flex items-center gap-2 p-1.5 sm:px-2.5 sm:py-1.5 rounded-xl border border-slate-700/90 bg-slate-900/90 hover:bg-slate-800 transition-colors min-h-[36px] shadow-2xs"
+              className="flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 transition-colors h-9 cursor-pointer"
             >
               {currentUser?.avatarUrl ? (
                 <img
                   src={currentUser.avatarUrl}
                   alt={currentUser.name}
-                  className="w-7 h-7 rounded-lg object-cover border border-teal-500/50 shrink-0 shadow-2xs"
+                  className="w-6 h-6 rounded-md object-cover border border-slate-200 shrink-0"
                 />
               ) : (
-                <div className="w-7 h-7 rounded-lg bg-teal-500/20 text-teal-300 text-xs font-bold flex items-center justify-center border border-teal-500/30 shadow-xs">
+                <div className="w-6 h-6 rounded-md bg-[#0B2229] text-white text-[10px] font-semibold flex items-center justify-center">
                   {currentUser?.avatarInitials || 'ARC'}
                 </div>
               )}
-              <div className="hidden sm:flex flex-col text-left">
-                <span className="text-xs font-bold text-white truncate max-w-[110px]">
-                  {currentUser?.name || 'Petugas'}
-                </span>
-                <span className="text-[10px] font-medium text-amber-400/90 truncate max-w-[110px]">
-                  {currentUser?.roleTitle || 'Petugas Lab'}
-                </span>
-              </div>
+              <span className="hidden sm:inline text-xs font-medium text-slate-800 truncate max-w-[120px]">
+                {currentUser?.name || 'Petugas'}
+              </span>
               <ChevronDown className="w-3.5 h-3.5 text-slate-400 hidden sm:block" />
             </button>
 
             {showUserMenu && (
-              <div className="absolute right-0 mt-2 w-80 bg-white/95 backdrop-blur-xl rounded-2xl shadow-xl border border-slate-200/90 p-2.5 z-50 animate-in fade-in zoom-in-95 duration-150">
-                <div className="px-3 py-2.5 bg-slate-50/80 rounded-xl border border-slate-100 mb-2">
-                  <div className="flex items-center gap-3">
+              <div className="absolute right-0 mt-2 w-72 bg-white rounded-xl shadow-xl border border-slate-200 p-2 z-50">
+                <div className="px-3 py-2.5 bg-slate-50 rounded-lg border border-slate-100 mb-2">
+                  <div className="flex items-center gap-2.5">
                     {currentUser?.avatarUrl ? (
                       <img
                         src={currentUser.avatarUrl}
                         alt={currentUser.name}
-                        className="w-10 h-10 rounded-xl object-cover border-2 border-teal-500/40 shrink-0"
+                        className="w-9 h-9 rounded-lg object-cover border border-slate-200 shrink-0"
                       />
                     ) : (
-                      <div className="w-10 h-10 rounded-xl bg-slate-900 text-teal-300 font-bold flex items-center justify-center text-sm shrink-0">
+                      <div className="w-9 h-9 rounded-lg bg-[#0B2229] text-white font-semibold flex items-center justify-center text-xs shrink-0">
                         {currentUser?.avatarInitials || 'ARC'}
                       </div>
                     )}
                     <div className="truncate">
-                      <p className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">
-                        Sesi Login Pengguna
-                      </p>
-                      <p className="text-xs font-bold text-slate-900 truncate">{currentUser?.name}</p>
-                      <p className="text-[10.5px] font-mono text-teal-700 truncate">{currentUser?.email}</p>
+                      <p className="text-xs font-semibold text-slate-900 truncate">{currentUser?.name}</p>
+                      <p className="text-[11px] text-slate-500 truncate">{currentUser?.email}</p>
                     </div>
                   </div>
 
@@ -897,40 +760,27 @@ export const TopBar: React.FC<TopBarProps> = ({
                       setShowUserMenu(false);
                       if (onOpenProfileModal) onOpenProfileModal();
                     }}
-                    className="w-full mt-2.5 py-1.5 px-2 bg-white hover:bg-teal-50 text-teal-800 border border-teal-200/80 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1.5 transition-colors shadow-2xs"
+                    className="w-full mt-2.5 py-1.5 px-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-lg text-[11px] font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                   >
-                    <Camera className="w-3.5 h-3.5 text-teal-600" />
-                    <span>Kelola Foto & Profil Saya</span>
+                    <Camera className="w-3.5 h-3.5 text-teal-700" />
+                    <span>Kelola Foto &amp; Profil Saya</span>
                   </button>
                 </div>
 
-                <div className="pt-2 mt-2 border-t border-slate-100 space-y-1">
-                  {isAdmin ? (
+                <div className="space-y-0.5">
+                  {isAdmin && (
                     <button
                       onClick={() => {
                         setActiveTab('settings');
                         setShowUserMenu(false);
                       }}
-                      className="w-full flex items-center justify-between px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 rounded-xl transition-colors cursor-pointer"
+                      className="w-full flex items-center justify-between px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 rounded-lg transition-colors cursor-pointer"
                     >
                       <div className="flex items-center gap-2">
-                        <Settings className="w-3.5 h-3.5 text-teal-700" />
-                        <span>Kelola Pengguna & Pengaturan</span>
+                        <Settings className="w-3.5 h-3.5 text-slate-500" />
+                        <span>Kelola Pengguna &amp; Pengaturan</span>
                       </div>
-                      <span className="text-[9px] bg-slate-100 text-slate-700 font-bold px-1.5 py-0.5 rounded">
-                        Admin
-                      </span>
                     </button>
-                  ) : (
-                    <div className="flex items-center justify-between px-3 py-2 text-xs font-medium text-slate-400 bg-slate-50 rounded-xl">
-                      <div className="flex items-center gap-2">
-                        <Settings className="w-3.5 h-3.5 text-slate-400" />
-                        <span>Kelola Pengguna</span>
-                      </div>
-                      <span className="text-[9px] bg-amber-50 text-amber-800 border border-amber-200/80 font-bold px-1.5 py-0.5 rounded">
-                        Khusus Admin
-                      </span>
-                    </div>
                   )}
 
                   <button
@@ -938,7 +788,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                       logout();
                       setShowUserMenu(false);
                     }}
-                    className="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 rounded-xl transition-colors cursor-pointer"
+                    className="w-full flex items-center gap-2 px-3 py-2 text-xs font-medium text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
                   >
                     <LogOut className="w-3.5 h-3.5" />
                     <span>Keluar Sistem</span>

@@ -170,12 +170,11 @@ const MainAppContent: React.FC = () => {
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [isResetDefaultConfirmOpen, setIsResetDefaultConfirmOpen] = useState(false);
 
-  // Global Search Bar state (Universal Real-Time Search in Header)
+  // Global Search Bar state
   const [searchQuery, setSearchQuery] = useState('');
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
-  // Keyboard shortcut listener: Ctrl+K / Cmd+K to focus search, Esc to close
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) {
@@ -200,10 +199,8 @@ const MainAppContent: React.FC = () => {
   const [detailItem, setDetailItem] = useState<InventoryItem | null>(null);
   const [transactionType, setTransactionType] = useState<TransactionType>('IN');
 
-  // Import file ref
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Global Action Handler when user selects any search result
   const handleSelectSearchResult = (result: any) => {
     setSearchQuery('');
     setIsSearchOpen(false);
@@ -296,7 +293,6 @@ const MainAppContent: React.FC = () => {
     }
   };
 
-  // Guard: Tampilkan Halaman Login jika pengguna belum terautentikasi
   if (!currentUser) {
     return (
       <>
@@ -314,7 +310,6 @@ const MainAppContent: React.FC = () => {
     );
   }
 
-  // Handlers
   const handleOpenAddItem = () => {
     setModalItem(null);
     setIsItemModalOpen(true);
@@ -379,11 +374,9 @@ const MainAppContent: React.FC = () => {
   };
 
   return (
-    <div className="flex h-screen bg-slate-50 text-slate-900 overflow-hidden font-sans">
-      {/* Toast Notification Layer */}
+    <div className="flex h-screen bg-[#F5F8F8] text-slate-900 overflow-hidden font-sans">
       <ToastContainer toasts={toasts} onDismiss={removeToast} />
 
-      {/* SISI KIRI: Sidebar Navigation */}
       <Sidebar
         activeTab={activeTab}
         setActiveTab={setActiveTab}
@@ -395,9 +388,7 @@ const MainAppContent: React.FC = () => {
         onToggleCollapse={handleToggleSidebarCollapse}
       />
 
-      {/* SISI KANAN: Main Content Area */}
-      <div className="flex-1 flex flex-col h-screen min-w-0 overflow-hidden bg-[#F8FAFC]">
-        {/* Top Bar Tipis di Paling Atas */}
+      <div className="flex-1 flex flex-col h-screen min-w-0 overflow-hidden bg-[#F5F8F8]">
         <TopBar
           activeTab={activeTab}
           setActiveTab={setActiveTab}
@@ -415,180 +406,145 @@ const MainAppContent: React.FC = () => {
           onSelectSearchResult={handleSelectSearchResult}
         />
 
-        {/* Scrollable Content Viewport */}
-        <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 space-y-6 sm:space-y-7">
-          {/* Dynamic Announcement Banner */}
+        <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-7 space-y-5">
+          {/* Compact Announcement Banner */}
           {settings.tampilkan_pengumuman &&
             settings.teks_pengumuman &&
             activeTab !== 'settings' &&
             !dismissedNotifications.announcement && (
               <div
-                className={`no-print rounded-3xl p-5 sm:p-6 border shadow-sm backdrop-blur-md flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-all duration-200 ${
+                className={`no-print bg-white rounded-xl px-4 py-3 border border-slate-200/80 border-l-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
                   settings.tipe_pengumuman === 'warning'
-                    ? 'bg-amber-50/90 border-amber-200/90 text-amber-950'
+                    ? 'border-l-amber-500'
                     : settings.tipe_pengumuman === 'success'
-                    ? 'bg-teal-50/90 border-teal-200/90 text-teal-950'
-                    : 'bg-emerald-50/90 border-emerald-200/90 text-emerald-950'
+                    ? 'border-l-teal-600'
+                    : 'border-l-emerald-600'
                 }`}
               >
-                <div className="flex items-start gap-3.5">
+                <div className="flex items-start gap-3 min-w-0">
                   <div
-                    className={`p-2.5 rounded-2xl shrink-0 mt-0.5 shadow-2xs ${
+                    className={`p-1.5 rounded-lg shrink-0 mt-0.5 ${
                       settings.tipe_pengumuman === 'warning'
-                        ? 'bg-amber-100 text-amber-800'
-                        : settings.tipe_pengumuman === 'success'
-                        ? 'bg-teal-100 text-teal-800'
-                        : 'bg-emerald-100 text-emerald-800'
+                        ? 'bg-amber-50 text-amber-700'
+                        : 'bg-teal-50 text-teal-700'
                     }`}
                   >
                     {settings.tipe_pengumuman === 'warning' ? (
-                      <AlertTriangle className="w-5 h-5" />
+                      <AlertTriangle className="w-4 h-4" />
                     ) : settings.tipe_pengumuman === 'success' ? (
-                      <CheckCircle2 className="w-5 h-5" />
+                      <CheckCircle2 className="w-4 h-4" />
                     ) : (
-                      <Megaphone className="w-5 h-5" />
+                      <Megaphone className="w-4 h-4" />
                     )}
                   </div>
-                  <div className="space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-bold text-xs uppercase tracking-wider">
-                        {settings.tipe_pengumuman === 'warning'
-                          ? 'Peringatan Resmi Laboratorium'
-                          : settings.tipe_pengumuman === 'success'
-                          ? 'Pemberitahuan Sistem'
-                          : 'Pengumuman Resmi Laboratorium'}
-                      </span>
-                      <span className="text-[10px] font-mono px-2 py-0.5 bg-white/90 rounded-full border border-slate-200/80 text-slate-700 shadow-2xs font-semibold">
-                        Laboratorium IPA Terpadu SMP dan SMA IT Ar-Rahmah Cendekia
-                      </span>
-                    </div>
-                    <p className="text-xs sm:text-sm leading-relaxed font-medium">
+                  <div className="min-w-0">
+                    <span className="text-[11px] font-semibold text-slate-900 mr-2">
+                      {settings.tipe_pengumuman === 'warning'
+                        ? 'Peringatan Resmi:'
+                        : 'Pengumuman Resmi:'}
+                    </span>
+                    <span className="text-xs text-slate-600 leading-relaxed">
                       {settings.teks_pengumuman}
-                    </p>
+                    </span>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
+                <div className="flex items-center gap-1.5 self-end sm:self-center shrink-0">
                   {currentUser?.role === 'KEPALA_LAB' && (
                     <button
                       onClick={() => setActiveTab('settings')}
-                      className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-white/90 hover:bg-white text-xs font-bold border border-slate-200/90 shadow-2xs flex items-center gap-1.5 transition-colors cursor-pointer"
-                      title="Ubah pengumuman di panel pengaturan sistem"
+                      className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-700 border border-slate-200 flex items-center gap-1.5 transition-colors cursor-pointer"
                     >
-                      <Settings className="w-3.5 h-3.5 text-slate-700" />
-                      <span>Ubah Pengumuman</span>
+                      <Settings className="w-3 h-3 text-slate-500" />
+                      <span>Ubah</span>
                     </button>
                   )}
-
                   {isHeadOfLab && (
                     <button
                       type="button"
                       onClick={() => handleDismissNotification('announcement')}
-                      className="min-h-[38px] px-3 py-1.5 rounded-xl bg-white/90 hover:bg-rose-50 text-slate-600 hover:text-rose-700 border border-slate-200/90 hover:border-rose-300 shadow-2xs flex items-center gap-1.5 text-xs font-bold transition-all cursor-pointer"
-                      title="Hapus / Tutup notifikasi pengumuman ini (Khusus Admin / Kepala Lab)"
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                      title="Tutup pengumuman"
                     >
                       <X className="w-3.5 h-3.5" />
-                      <span>Hapus Notifikasi</span>
                     </button>
                   )}
                 </div>
               </div>
             )}
 
-          {/* Low Stock Warning Banner */}
+          {/* Compact Low Stock Warning Banner */}
           {lowStockItems.length > 0 &&
             activeTab !== 'reports' &&
             activeTab !== 'settings' &&
             !dismissedNotifications.lowStock && (
-              <div className="no-print bg-gradient-to-r from-amber-50/95 via-amber-50/80 to-amber-100/50 backdrop-blur-md border border-amber-300/80 rounded-3xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm">
-                <div className="flex items-center gap-3.5">
-                  <div className="p-2.5 bg-amber-100 text-amber-800 rounded-2xl shrink-0 shadow-2xs">
-                    <AlertTriangle className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <p className="text-xs sm:text-sm font-bold text-amber-950">
-                      Peringatan: {lowStockItems.length} Barang Mencapai / Di Bawah Ambang Batas Minimum!
-                    </p>
-                    <p className="text-[11px] sm:text-xs text-amber-800 mt-0.5">
-                      Segera lakukan restock atau pengadaan untuk kelancaran praktikum santri SMP dan SMA IT Ar-Rahmah Cendekia.
-                    </p>
-                  </div>
+              <div className="no-print bg-amber-50/70 rounded-xl px-4 py-3 border border-amber-200/80 border-l-4 border-l-amber-500 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                  <p className="text-xs text-amber-950 truncate">
+                    <span className="font-semibold">Peringatan Stok:</span> {lowStockItems.length} barang mencapai / di bawah ambang batas minimum.
+                  </p>
                 </div>
-                <div className="flex items-center gap-2 self-start sm:self-auto shrink-0">
+                <div className="flex items-center gap-1.5 self-start sm:self-auto shrink-0">
                   <button
                     onClick={() => setIsLowStockModalOpen(true)}
-                    className="min-h-[40px] px-4 py-2 bg-amber-800 hover:bg-amber-900 text-white text-xs font-bold rounded-xl transition-all shadow-xs whitespace-nowrap hover:-translate-y-0.5 cursor-pointer"
+                    className="px-3 py-1.5 bg-white hover:bg-amber-50 text-amber-900 border border-amber-300/80 text-xs font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer"
                   >
-                    Kelola Ambang Batas & Restock →
+                    Kelola Ambang Batas &amp; Restock →
                   </button>
                   {isHeadOfLab && (
                     <button
                       type="button"
                       onClick={() => handleDismissNotification('lowStock')}
-                      className="min-h-[40px] px-3 py-2 bg-white/90 hover:bg-rose-50 text-amber-950 hover:text-rose-700 border border-amber-300/80 hover:border-rose-300 text-xs font-bold rounded-xl transition-all shadow-2xs flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-                      title="Hapus / Tutup notifikasi stok minimum ini (Khusus Admin / Kepala Lab)"
+                      className="p-1.5 rounded-lg text-amber-700 hover:text-rose-600 hover:bg-white/70 transition-colors cursor-pointer"
+                      title="Tutup peringatan stok"
                     >
                       <X className="w-3.5 h-3.5" />
-                      <span>Hapus Notifikasi</span>
                     </button>
                   )}
                 </div>
               </div>
             )}
 
-          {/* Automatic Calibration Reminder Banner */}
+          {/* Compact Calibration Reminder Banner */}
           {dueCalibrations.length > 0 &&
             activeTab !== 'reports' &&
             activeTab !== 'settings' &&
             !dismissedNotifications.calibration && (
-              <div className="no-print bg-gradient-to-r from-rose-50/95 via-amber-50/90 to-amber-100/60 backdrop-blur-md border border-rose-300/80 rounded-3xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm">
-                <div className="flex items-center gap-3.5">
-                  <div className="p-2.5 bg-rose-100 text-rose-800 rounded-2xl shrink-0 shadow-2xs">
-                    <Gauge className="w-5 h-5 text-rose-700" />
-                  </div>
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="text-xs sm:text-sm font-bold text-rose-950">
-                        Pengingat Kalibrasi: {dueCalibrations.length} Alat Ukur & Sensor Memerlukan Kalibrasi Berkala!
-                      </p>
-                      <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-rose-200/80 text-rose-900 border border-rose-300">
-                        {overdueCalibrationsCount} Kadaluarsa · {dueSoonCalibrationsCount} Mendekati Batas
-                      </span>
-                    </div>
-                    <p className="text-[11px] sm:text-xs text-rose-900/80 mt-0.5">
-                      Pastikan timbangan digital, pH meter, sensor pirometer, dan instrumen presisi terkalibrasi untuk menjamin akurasi data praktikum santri.
-                    </p>
-                  </div>
+              <div className="no-print bg-rose-50/60 rounded-xl px-4 py-3 border border-rose-200/80 border-l-4 border-l-rose-500 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <Gauge className="w-4 h-4 text-rose-600 shrink-0" />
+                  <p className="text-xs text-rose-950 truncate">
+                    <span className="font-semibold">Pengingat Kalibrasi:</span> {dueCalibrations.length} alat ukur memerlukan kalibrasi ({overdueCalibrationsCount} kadaluarsa, {dueSoonCalibrationsCount} mendekati batas).
+                  </p>
                 </div>
-                <div className="flex items-center gap-2 self-start sm:self-auto shrink-0">
+                <div className="flex items-center gap-1.5 self-start sm:self-auto shrink-0">
                   <button
                     onClick={() => setActiveTab('calibration')}
-                    className="min-h-[40px] px-4 py-2 bg-gradient-to-r from-rose-700 to-amber-700 hover:from-rose-800 hover:to-amber-800 text-white text-xs font-bold rounded-xl transition-all shadow-xs whitespace-nowrap hover:-translate-y-0.5 flex items-center gap-1.5 cursor-pointer"
+                    className="px-3 py-1.5 bg-white hover:bg-rose-50 text-rose-900 border border-rose-300/80 text-xs font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer"
                   >
-                    <Gauge className="w-3.5 h-3.5" />
-                    <span>Buka Modul Kalibrasi Alat →</span>
+                    Buka Kalibrasi Alat →
                   </button>
                   {isHeadOfLab && (
                     <button
                       type="button"
                       onClick={() => handleDismissNotification('calibration')}
-                      className="min-h-[40px] px-3 py-2 bg-white/90 hover:bg-rose-50 text-rose-950 hover:text-rose-700 border border-rose-300/80 hover:border-rose-300 text-xs font-bold rounded-xl transition-all shadow-2xs flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-                      title="Hapus / Tutup pengingat kalibrasi ini (Khusus Admin / Kepala Lab)"
+                      className="p-1.5 rounded-lg text-rose-700 hover:text-rose-900 hover:bg-white/70 transition-colors cursor-pointer"
+                      title="Tutup pengingat kalibrasi"
                     >
                       <X className="w-3.5 h-3.5" />
-                      <span>Hapus Notifikasi</span>
                     </button>
                   )}
                 </div>
               </div>
             )}
 
-          {/* Tombol Pulihkan Notifikasi bagi Admin jika ada kartu yang ditutup */}
+          {/* Tombol Pulihkan Notifikasi */}
           {isHeadOfLab &&
             (dismissedNotifications.announcement ||
               dismissedNotifications.lowStock ||
               dismissedNotifications.calibration) && (
-              <div className="no-print flex items-center justify-end px-1 -mt-2">
+              <div className="no-print flex items-center justify-end -mt-2">
                 <button
                   type="button"
                   onClick={() => {
@@ -601,23 +557,23 @@ const MainAppContent: React.FC = () => {
                     showToast({
                       type: 'info',
                       title: 'Notifikasi Dipulihkan',
-                      message: 'Seluruh kartu notifikasi dashboard ditampilkan kembali.',
+                      message: 'Seluruh notifikasi dashboard ditampilkan kembali.',
                     });
                   }}
-                  className="text-xs font-semibold text-slate-500 hover:text-teal-700 bg-white/80 hover:bg-white border border-slate-200/80 rounded-lg px-2.5 py-1 flex items-center gap-1.5 shadow-2xs transition-all cursor-pointer"
+                  className="text-[11px] font-medium text-slate-500 hover:text-teal-700 flex items-center gap-1 transition-colors cursor-pointer"
                 >
-                  <RotateCcw className="w-3 h-3 text-teal-600" />
-                  <span>Tampilkan kembali notifikasi yang ditutup</span>
+                  <RotateCcw className="w-3 h-3" />
+                  <span>Tampilkan notifikasi yang ditutup</span>
                 </button>
               </div>
             )}
 
           {/* 1. Dashboard View */}
           {activeTab === 'dashboard' && (
-            <div className="space-y-6 sm:space-y-7">
+            <div className="space-y-5 sm:space-y-6">
               <PrintReportHeader
                 title="Ringkasan Eksekutif & Statistik Inventaris Laboratorium"
-                subtitle={`Laporan Posisi Stok, Nilai Aset Alat Praktikum & Rekapitulasi Mutasi Laboratorium IPA Terpadu SMP dan SMA IT Ar-Rahmah Cendekia TA ${settings.tahun_ajaran || '2025/2026'}`}
+                subtitle={`Laporan Posisi Stok, Nilai Aset Alat Praktikum & Rekapitulasi Mutasi Laboratorium IPA Terpadu SMP dan SMA IT Ar-Rahmah Cendekia TA ${settings.tahun_ajaran || '2026/2027'}`}
                 selectedLab="ALL"
                 extraMetadata={[
                   { label: 'Total Katalog Barang', value: `${items.length} item` },
@@ -625,72 +581,58 @@ const MainAppContent: React.FC = () => {
                 ]}
               />
 
-              {/* Compact Soft Navy-Teal Welcome Banner */}
-              <div className="no-print bg-gradient-to-r from-slate-900 via-slate-800 to-teal-950 text-white p-4 sm:p-5 rounded-2xl border border-slate-700/60 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div className="space-y-1.5 min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-teal-500/20 text-teal-300 border border-teal-500/30 text-[10px] font-bold uppercase tracking-wider">
-                      <span className="w-1.5 h-1.5 rounded-full bg-teal-400" />
-                      <span>{schoolLevelFilter === 'ALL' ? 'SMP & SMA Terpadu' : `Jenjang ${schoolLevelFilter}`}</span>
-                    </span>
-                    <span className="text-[10.5px] font-mono text-slate-400">
-                      TA {settings.tahun_ajaran || '2026'} · Realtime Sync
-                    </span>
-                  </div>
-
-                  <div className="flex items-center gap-3">
-                    {currentUser.avatarUrl ? (
-                      <img
-                        src={currentUser.avatarUrl}
-                        alt={currentUser.name}
-                        className="w-10 h-10 rounded-xl object-cover border border-teal-400/40 shadow-xs shrink-0"
-                      />
-                    ) : (
-                      <div className="w-10 h-10 rounded-xl bg-teal-500/20 text-teal-300 border border-teal-500/30 flex items-center justify-center font-bold text-sm shrink-0">
-                        {currentUser.avatarInitials}
-                      </div>
-                    )}
-                    <div className="truncate">
-                      <h1 className="text-lg sm:text-xl font-extrabold tracking-tight text-white leading-tight truncate">
-                        Selamat Datang, {currentUser.name}
-                      </h1>
-                      <p className="text-xs text-slate-300 truncate mt-0.5">
-                        {settings.sub_judul_dashboard ||
-                          'Sistem Rekapitulasi Stok Barang Inventaris Laboratorium IPA Terpadu SMP dan SMA IT Ar-Rahmah Cendekia.'}
-                      </p>
+              {/* Clean Light Welcome Card & Action Bar */}
+              <div className="no-print bg-white rounded-2xl border border-slate-200/80 border-l-4 border-l-teal-600 p-4 sm:p-5 shadow-xs flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+                <div className="flex items-center gap-3.5 min-w-0">
+                  {currentUser.avatarUrl ? (
+                    <img
+                      src={currentUser.avatarUrl}
+                      alt={currentUser.name}
+                      className="w-11 h-11 rounded-full object-cover border border-slate-200 shrink-0"
+                    />
+                  ) : (
+                    <div className="w-11 h-11 rounded-full bg-[#0B2229] text-white flex items-center justify-center font-semibold text-sm shrink-0">
+                      {currentUser.avatarInitials}
                     </div>
+                  )}
+                  <div className="min-w-0">
+                    <h2 className="text-base sm:text-lg font-semibold text-slate-900 tracking-tight">
+                      Selamat Datang, {currentUser.name}
+                    </h2>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      {schoolLevelFilter === 'ALL' ? 'SMP & SMA Terpadu' : `Jenjang ${schoolLevelFilter}`} · TA {settings.tahun_ajaran || '2026/2027'} · Sinkronisasi Realtime
+                    </p>
                   </div>
                 </div>
 
-                {/* Quick Actions */}
+                {/* Quick Actions: 1 Primary Solid, Rest Clean Outline */}
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
                   <button
                     onClick={handleOpenAddItem}
-                    className="px-3 py-2 bg-gradient-to-r from-teal-500 to-emerald-600 hover:from-teal-600 hover:to-emerald-700 text-white text-xs font-bold rounded-xl shadow-xs flex items-center gap-1.5 transition-all"
+                    className="px-3.5 py-2 bg-[#0B2229] hover:bg-teal-900 text-white text-xs font-medium rounded-lg shadow-xs flex items-center gap-1.5 transition-colors cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
-                    <span>+ Barang</span>
+                    <span>Tambah Barang</span>
                   </button>
                   <button
                     onClick={() => setActiveTab('loans')}
-                    className="px-3 py-2 bg-slate-800/90 hover:bg-slate-700 text-teal-300 border border-teal-500/30 text-xs font-bold rounded-xl flex items-center gap-1.5 transition-all shadow-2xs"
+                    className="px-3 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-medium rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer"
                   >
-                    <Boxes className="w-3.5 h-3.5 text-teal-400" />
-                    <span>Peminjaman Alat</span>
+                    <Boxes className="w-3.5 h-3.5 text-slate-500" />
+                    <span>Peminjaman</span>
                   </button>
                   <button
                     onClick={() => setActiveTab('calibration')}
-                    className="px-3 py-2 bg-slate-800/90 hover:bg-slate-700 text-amber-300 border border-amber-500/30 text-xs font-bold rounded-xl flex items-center gap-1.5 transition-all shadow-2xs"
-                    title="Buka modul kalibrasi dan verifikasi akurasi alat sensitif"
+                    className="px-3 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-medium rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer"
                   >
-                    <Gauge className="w-3.5 h-3.5 text-amber-400" />
-                    <span>Kalibrasi Alat</span>
+                    <Gauge className="w-3.5 h-3.5 text-slate-500" />
+                    <span>Kalibrasi</span>
                   </button>
                   <button
                     onClick={() => setIsQRScannerOpen(true)}
-                    className="px-3 py-2 bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-bold rounded-xl flex items-center gap-1.5 transition-all shadow-2xs"
+                    className="px-3 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-medium rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer"
                   >
-                    <QrCode className="w-3.5 h-3.5 text-teal-400" />
+                    <QrCode className="w-3.5 h-3.5 text-teal-700" />
                     <span>Pindai QR</span>
                   </button>
                   <button
@@ -699,9 +641,9 @@ const MainAppContent: React.FC = () => {
                       setTransactionType('IN');
                       setIsTransactionModalOpen(true);
                     }}
-                    className="px-3 py-2 bg-slate-800/90 hover:bg-slate-700 text-emerald-300 border border-emerald-500/30 text-xs font-bold rounded-xl flex items-center gap-1.5 transition-all shadow-2xs"
+                    className="px-3 py-2 bg-white hover:bg-emerald-50 text-emerald-800 border border-slate-200 text-xs font-medium rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer"
                   >
-                    <ArrowDownLeft className="w-3.5 h-3.5 text-emerald-400" />
+                    <ArrowDownLeft className="w-3.5 h-3.5 text-emerald-600" />
                     <span>Catat Masuk</span>
                   </button>
                   <button
@@ -710,43 +652,44 @@ const MainAppContent: React.FC = () => {
                       setTransactionType('OUT');
                       setIsTransactionModalOpen(true);
                     }}
-                    className="px-3 py-2 bg-slate-800/90 hover:bg-slate-700 text-amber-300 border border-amber-500/30 text-xs font-bold rounded-xl flex items-center gap-1.5 transition-all shadow-2xs"
+                    className="px-3 py-2 bg-white hover:bg-amber-50 text-amber-800 border border-slate-200 text-xs font-medium rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer"
                   >
-                    <ArrowUpRight className="w-3.5 h-3.5 text-amber-400" />
+                    <ArrowUpRight className="w-3.5 h-3.5 text-amber-600" />
                     <span>Catat Keluar</span>
                   </button>
                   <button
                     onClick={() => window.print()}
-                    className="px-3 py-2 bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-bold rounded-xl flex items-center gap-1.5 transition-all shadow-2xs"
+                    className="px-3 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-medium rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer"
                   >
-                    <Printer className="w-3.5 h-3.5 text-slate-400" />
+                    <Printer className="w-3.5 h-3.5 text-slate-500" />
                     <span>Cetak</span>
                   </button>
                 </div>
               </div>
 
-              <LabBannerSlideshow />
+              {/* KPI Cards & Multi-Lab Grid FIRST */}
               <StatsHighlights
                 onSelectLabFilter={handleSelectLabFromDashboard}
                 onOpenLowStockModal={() => setIsLowStockModalOpen(true)}
               />
+
+              {/* Gallery Slideshow moved BELOW KPI for cleaner hierarchy */}
+              <LabBannerSlideshow />
+
+              {/* Charts */}
               <LabDistributionChart onSelectLabFilter={handleSelectLabFromDashboard} />
               <MonthlyTrendsChart />
 
               {/* Quick Preview of Recent Transactions & Critical Items */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                {/* Box 1: Aktivitas Mutasi Terkini */}
-                <div className="bg-white/95 backdrop-blur-xs p-6 rounded-3xl border border-slate-200/90 shadow-sm space-y-4">
-                  <div className="flex items-center justify-between pb-3.5 border-b border-slate-100">
-                    <div className="flex items-center gap-2">
-                      <span className="w-2 h-2 rounded-full bg-emerald-600" />
-                      <h3 className="text-sm font-bold text-slate-900">Aktivitas Mutasi Terkini</h3>
-                    </div>
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                <div className="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200/80 shadow-xs space-y-4">
+                  <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+                    <h3 className="text-sm font-semibold text-slate-900">Aktivitas Mutasi Terkini</h3>
                     <button
                       onClick={() => setActiveTab('transactions')}
-                      className="text-xs font-bold text-teal-700 hover:text-teal-900 hover:underline"
+                      className="text-xs font-medium text-teal-700 hover:text-teal-900 hover:underline cursor-pointer"
                     >
-                      Lihat Semua Mutasi →
+                      Lihat Semua →
                     </button>
                   </div>
 
@@ -754,23 +697,23 @@ const MainAppContent: React.FC = () => {
                     {transactions.slice(0, 5).map((tx) => (
                       <div key={tx.id} className="py-3 flex items-center justify-between gap-3 text-xs">
                         <div className="truncate">
-                          <div className="font-bold text-slate-900 truncate">{tx.itemName}</div>
-                          <div className="text-[11px] text-slate-400 flex items-center gap-1.5 mt-0.5">
+                          <div className="font-medium text-slate-900 truncate">{tx.itemName}</div>
+                          <div className="text-[11px] text-slate-500 flex items-center gap-1.5 mt-0.5">
                             <span>{tx.date}</span>
                             <span aria-hidden="true">·</span>
                             <span>{tx.purpose}</span>
                             <span aria-hidden="true">·</span>
-                            <span className="font-semibold text-slate-600">{tx.picName}</span>
+                            <span className="text-slate-600">{tx.picName}</span>
                           </div>
                         </div>
                         <div className="text-right shrink-0">
                           <span
-                            className={`font-mono font-bold text-xs tabular-nums px-2.5 py-1 rounded-lg border ${
+                            className={`font-mono font-semibold text-[11px] tabular-nums px-2 py-0.5 rounded-md ${
                               tx.type === 'IN'
-                                ? 'bg-emerald-50 text-emerald-800 border-emerald-200/80'
+                                ? 'bg-emerald-50 text-emerald-700'
                                 : tx.type === 'OUT'
-                                ? 'bg-amber-50 text-amber-800 border-amber-200/80'
-                                : 'bg-sky-50 text-sky-800 border-sky-200/80'
+                                ? 'bg-amber-50 text-amber-700'
+                                : 'bg-sky-50 text-sky-700'
                             }`}
                           >
                             {tx.type === 'IN' ? `+${tx.quantity}` : tx.type === 'OUT' ? `-${tx.quantity}` : `${tx.quantity}`} unit
@@ -781,25 +724,21 @@ const MainAppContent: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Box 2: Monitoring Ambang Batas Minimum */}
-                <div className="bg-white/95 backdrop-blur-xs p-6 rounded-3xl border border-slate-200/90 shadow-sm space-y-4">
-                  <div className="flex items-center justify-between pb-3.5 border-b border-slate-100">
-                    <div className="flex items-center gap-2">
-                      <span className="w-2 h-2 rounded-full bg-amber-500" />
-                      <h3 className="text-sm font-bold text-slate-900">
-                        Status Ambang Batas Minimum
-                      </h3>
-                    </div>
+                <div className="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200/80 shadow-xs space-y-4">
+                  <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+                    <h3 className="text-sm font-semibold text-slate-900">
+                      Status Ambang Batas Minimum
+                    </h3>
                     <button
                       onClick={() => setIsLowStockModalOpen(true)}
-                      className="text-xs font-bold text-teal-700 hover:text-teal-900 hover:underline"
+                      className="text-xs font-medium text-teal-700 hover:text-teal-900 hover:underline cursor-pointer"
                     >
                       Atur Ambang Batas →
                     </button>
                   </div>
 
                   {lowStockItems.length === 0 ? (
-                    <div className="p-8 text-center text-slate-500 text-xs font-medium">
+                    <div className="p-8 text-center text-slate-500 text-xs">
                       Semua barang berada di atas ambang batas aman.
                     </div>
                   ) : (
@@ -810,20 +749,20 @@ const MainAppContent: React.FC = () => {
                           className="py-3 flex items-center justify-between gap-3 text-xs"
                         >
                           <div className="truncate">
-                            <div className="font-bold text-slate-900 truncate">{item.name}</div>
+                            <div className="font-medium text-slate-900 truncate">{item.name}</div>
                             <div className="text-[11px] text-slate-500 flex items-center gap-1.5 mt-0.5">
-                              <span className="font-mono font-semibold">{item.code}</span>
+                              <span className="font-mono">{item.code}</span>
                               <span aria-hidden="true">·</span>
                               <span>{item.storageRack}</span>
                             </div>
                           </div>
                           <div className="text-right shrink-0 flex items-center gap-2">
-                            <div className="font-mono text-xs tabular-nums text-amber-800 font-bold bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200">
+                            <div className="font-mono text-[11px] tabular-nums text-amber-800 font-semibold bg-amber-50 px-2 py-0.5 rounded-md">
                               {item.currentTotalStock} / {item.minStockAlert} {item.unit}
                             </div>
                             <button
                               onClick={() => handleQuickTransaction(item, 'IN')}
-                              className="px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200/80 rounded-lg text-[11px] font-bold transition-colors"
+                              className="px-2.5 py-1 bg-white hover:bg-emerald-50 text-emerald-700 border border-slate-200 rounded-md text-[11px] font-medium transition-colors cursor-pointer"
                             >
                               + Masuk
                             </button>
@@ -889,31 +828,29 @@ const MainAppContent: React.FC = () => {
             <SettingsPanel onNavigateToDashboard={() => setActiveTab('dashboard')} />
           )}
 
-          {/* Quiet Footer with Backup & Recovery tools */}
-          <footer className="no-print border-t border-slate-200/90 bg-white/80 backdrop-blur-md p-5 rounded-2xl text-xs text-slate-500 shadow-2xs mt-8">
-            <div className="flex flex-col md:flex-row items-center justify-between gap-4">
+          {/* Quiet Footer */}
+          <footer className="no-print border-t border-slate-200/80 bg-white px-5 py-4 rounded-xl text-xs text-slate-500 mt-6">
+            <div className="flex flex-col md:flex-row items-center justify-between gap-3">
               <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2 text-center sm:text-left">
-                <span className="font-bold text-slate-800">
+                <span className="font-medium text-slate-700">
                   Laboratorium IPA Terpadu SMP dan SMA IT Ar-Rahmah Cendekia
                 </span>
                 <span aria-hidden="true" className="hidden sm:inline text-slate-300">·</span>
-                <span className="text-slate-500">Tahun Ajaran {settings.tahun_ajaran || '2026'}</span>
+                <span>TA {settings.tahun_ajaran || '2026/2027'}</span>
               </div>
 
               <div className="flex flex-wrap items-center justify-center gap-3">
                 <button
                   onClick={() => setActiveTab('settings')}
-                  className="flex items-center gap-1 text-teal-800 hover:text-teal-950 font-bold transition-colors"
-                  title="Buka panel pengaturan sistem web"
+                  className="flex items-center gap-1 text-slate-600 hover:text-slate-900 font-medium transition-colors cursor-pointer"
                 >
-                  <Settings className="w-3.5 h-3.5 text-teal-700" />
+                  <Settings className="w-3.5 h-3.5" />
                   <span>Pengaturan</span>
                 </button>
                 <span aria-hidden="true" className="text-slate-300">·</span>
                 <button
                   onClick={exportDatabaseJson}
-                  className="flex items-center gap-1 text-slate-600 hover:text-slate-900 font-semibold transition-colors"
-                  title="Cadangkan seluruh data inventaris dan mutasi ke format JSON"
+                  className="flex items-center gap-1 text-slate-600 hover:text-slate-900 font-medium transition-colors cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>Backup JSON</span>
@@ -921,8 +858,7 @@ const MainAppContent: React.FC = () => {
                 <span aria-hidden="true" className="text-slate-300">·</span>
                 <button
                   onClick={() => setIsExcelImportOpen(true)}
-                  className="flex items-center gap-1 text-teal-800 hover:text-teal-950 font-bold transition-colors"
-                  title="Import data inventaris dari file Excel multi-sheet (Fisika, Kimia, Biologi)"
+                  className="flex items-center gap-1 text-slate-600 hover:text-slate-900 font-medium transition-colors cursor-pointer"
                 >
                   <FileSpreadsheet className="w-3.5 h-3.5" />
                   <span>Import Excel</span>
@@ -930,8 +866,7 @@ const MainAppContent: React.FC = () => {
                 <span aria-hidden="true" className="text-slate-300">·</span>
                 <button
                   onClick={() => fileInputRef.current?.click()}
-                  className="flex items-center gap-1 text-slate-600 hover:text-slate-900 font-semibold transition-colors"
-                  title="Pulihkan data inventaris dari file backup JSON"
+                  className="flex items-center gap-1 text-slate-600 hover:text-slate-900 font-medium transition-colors cursor-pointer"
                 >
                   <Upload className="w-3.5 h-3.5" />
                   <span>Import JSON</span>
@@ -946,8 +881,7 @@ const MainAppContent: React.FC = () => {
                 <span aria-hidden="true" className="text-slate-300">·</span>
                 <button
                   onClick={() => setIsResetDefaultConfirmOpen(true)}
-                  className="flex items-center gap-1 text-slate-400 hover:text-rose-600 transition-colors"
-                  title="Reset ke data awal laboratorium"
+                  className="flex items-center gap-1 text-slate-400 hover:text-rose-600 transition-colors cursor-pointer"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                   <span>Reset Default</span>
@@ -1005,25 +939,25 @@ const MainAppContent: React.FC = () => {
 
       {/* Dialog Konfirmasi Reset Default Database In-App */}
       {isResetDefaultConfirmOpen && (
-        <div className="fixed inset-0 z-60 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 animate-in fade-in zoom-in-95 duration-150">
+        <div className="fixed inset-0 z-60 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
             <div className="flex items-center gap-3 text-rose-600 mb-3">
               <div className="w-10 h-10 rounded-xl bg-rose-50 border border-rose-200 flex items-center justify-center">
                 <RotateCcw className="w-5 h-5 text-rose-600" />
               </div>
               <div>
-                <h4 className="font-bold text-slate-900 text-sm">Reset ke Kondisi Awal?</h4>
-                <p className="text-xs text-slate-500">SIMLAB SMP & SMA IT Ar-Rahmah Cendekia</p>
+                <h4 className="font-semibold text-slate-900 text-sm">Reset ke Kondisi Awal?</h4>
+                <p className="text-xs text-slate-500">SIMLAB SMP &amp; SMA IT Ar-Rahmah Cendekia</p>
               </div>
             </div>
             <p className="text-xs text-slate-600 leading-relaxed mb-5">
-              Apakah Anda yakin ingin mereset seluruh data inventaris dan pengaturan ke kondisi awal tahun ajaran 2026? Perubahan manual yang belum dibackup ke JSON akan tergantikan.
+              Apakah Anda yakin ingin mereset seluruh data inventaris dan pengaturan ke kondisi awal TA 2026/2027? Perubahan manual yang belum dibackup ke JSON akan tergantikan.
             </p>
             <div className="flex items-center justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setIsResetDefaultConfirmOpen(false)}
-                className="px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 rounded-xl transition-colors border border-slate-200"
+                className="px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 rounded-lg transition-colors border border-slate-200 cursor-pointer"
               >
                 Batal
               </button>
@@ -1033,7 +967,7 @@ const MainAppContent: React.FC = () => {
                   resetToDefaultData();
                   setIsResetDefaultConfirmOpen(false);
                 }}
-                className="px-4 py-2 text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-xl transition-colors shadow-xs flex items-center gap-1.5"
+                className="px-4 py-2 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-lg transition-colors shadow-xs flex items-center gap-1.5 cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 <span>Ya, Reset Data Default</span>

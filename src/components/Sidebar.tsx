@@ -11,10 +11,8 @@ import {
   Users,
   LogOut,
   X,
-  ShieldCheck,
   PackageCheck,
   Camera,
-  Pencil,
   ChevronRight,
   PanelLeftClose,
   BookOpenCheck,
@@ -61,38 +59,35 @@ export const Sidebar: React.FC<SidebarProps> = ({
       },
       {
         id: 'sync',
-        label: 'Manajemen Laboratorium',
+        label: 'Manajemen Lab',
         icon: FlaskConical,
-        badge: '4 Lab',
-        badgeColor: 'bg-teal-500/20 text-teal-300 border border-teal-500/40',
+        badge: '4',
+        badgeColor: 'bg-white/10 text-slate-300',
         dotColor: 'bg-teal-400',
       },
       {
         id: 'inventory',
         label: 'Inventaris & Stok',
         icon: Boxes,
-        badge: lowStockItems.length > 0 ? `${lowStockItems.length} Kritis` : null,
-        badgeColor: 'bg-amber-500/20 text-amber-300 border border-amber-500/40',
-        dotColor: 'bg-amber-400 animate-pulse',
+        badge: lowStockItems.length > 0 ? `${lowStockItems.length}` : null,
+        badgeColor: 'bg-amber-500/20 text-amber-300 border border-amber-400/30',
+        dotColor: 'bg-amber-400',
       },
       {
         id: 'loans',
-        label: 'Peminjaman & Pengembalian',
+        label: 'Peminjaman Alat',
         icon: PackageCheck,
-        badge: activeLoansCount > 0 ? `${activeLoansCount} Aktif` : null,
-        badgeColor: 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40',
+        badge: activeLoansCount > 0 ? `${activeLoansCount}` : null,
+        badgeColor: 'bg-white/10 text-slate-300',
         dotColor: 'bg-emerald-400',
       },
       {
         id: 'calibration',
         label: 'Kalibrasi Alat',
         icon: Gauge,
-        badge: dueCalibrations.length > 0 ? `${dueCalibrations.length} Perlu Uji` : 'Presisi',
-        badgeColor:
-          dueCalibrations.length > 0
-            ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
-            : 'bg-teal-500/20 text-teal-300 border border-teal-500/40',
-        dotColor: dueCalibrations.length > 0 ? 'bg-rose-400 animate-pulse' : 'bg-teal-400',
+        badge: dueCalibrations.length > 0 ? `${dueCalibrations.length}` : null,
+        badgeColor: 'bg-rose-500/20 text-rose-300 border border-rose-400/30',
+        dotColor: 'bg-rose-400',
       },
       {
         id: 'practicum',
@@ -104,9 +99,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         id: 'eraport',
         label: 'Rekap E-Raport',
         icon: BookOpenCheck,
-        badge: 'Nilai Akhir',
-        badgeColor: 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/40',
-        dotColor: 'bg-indigo-400',
+        badge: null,
       },
       {
         id: 'students',
@@ -126,9 +119,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               id: 'settings',
               label: 'Kelola Pengguna',
               icon: Users,
-              badge: 'Admin' as const,
-              badgeColor: 'bg-amber-500/20 text-amber-300 border border-amber-500/40',
-              dotColor: 'bg-amber-400',
+              badge: null,
             },
           ]
         : []),
@@ -145,31 +136,30 @@ export const Sidebar: React.FC<SidebarProps> = ({
     <aside
       className={`${
         isCollapsed
-          ? 'w-[68px] min-w-[68px] max-w-[68px]'
-          : 'w-[260px] min-w-[260px] max-w-[260px]'
-      } h-screen bg-[#0A192F] text-slate-300 flex flex-col justify-between border-r border-slate-800 shadow-2xl transition-all duration-300 ease-in-out select-none relative z-30`}
+          ? 'w-[72px] min-w-[72px] max-w-[72px]'
+          : 'w-[256px] min-w-[256px] max-w-[256px]'
+      } h-screen bg-[#0B2229] text-slate-300 flex flex-col justify-between border-r border-white/5 transition-all duration-300 ease-in-out select-none relative z-30`}
     >
       {/* Top Part: Brand / Logo */}
       <div className="flex flex-col">
         <div
-          className={`p-3.5 sm:p-4 border-b border-slate-800/80 flex items-center ${
-            isCollapsed ? 'justify-center flex-col gap-2' : 'justify-between gap-2.5'
-          } transition-all duration-300`}
+          className={`px-4 py-4 border-b border-white/10 flex items-center ${
+            isCollapsed ? 'justify-center flex-col gap-2' : 'justify-between gap-2'
+          }`}
         >
           <div
             onClick={() => handleSelectTab('dashboard')}
             className={`flex items-center gap-3 cursor-pointer group min-w-0 ${
               isCollapsed ? 'justify-center' : ''
             }`}
-            title={isCollapsed ? 'SIMLAB - Laboratorium IPA Terpadu SMP dan SMA IT Ar-Rahmah Cendekia' : undefined}
+            title={isCollapsed ? 'SIMLAB Ar-Rahmah Cendekia' : undefined}
           >
             <div className="relative shrink-0 group/logo">
-              <div className="absolute -inset-0.5 rounded-2xl bg-gradient-to-r from-teal-500 via-emerald-400 to-amber-500 opacity-40 blur-xs group-hover:opacity-90 transition duration-300" />
               <img
                 src={settings.logo_url || '/src/assets/images/arcss_logo_official.svg'}
-                alt="Logo Laboratorium IPA Terpadu SMP dan SMA IT Ar-Rahmah Cendekia"
+                alt="Logo SIMLAB"
                 referrerPolicy="no-referrer"
-                className="relative w-9 h-9 sm:w-10 sm:h-10 object-contain p-1 rounded-xl bg-white border border-slate-700 shadow-xs"
+                className="w-9 h-9 object-contain p-1 rounded-full bg-white shadow-sm"
                 onError={(e) => {
                   (e.currentTarget as HTMLImageElement).src = '/src/assets/images/arcss_logo_official.svg';
                 }}
@@ -181,8 +171,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     e.stopPropagation();
                     setIsEditLogoOpen(true);
                   }}
-                  title="Ubah Logo Sidebar (Khusus Admin)"
-                  className="absolute -bottom-1 -right-1 p-1 rounded-full bg-teal-600 hover:bg-teal-500 text-white shadow-xs border border-slate-900 transition-transform hover:scale-110 z-10 opacity-80 group-hover/logo:opacity-100"
+                  title="Ubah Logo Sidebar"
+                  className="absolute -bottom-0.5 -right-0.5 p-1 rounded-full bg-teal-600 hover:bg-teal-500 text-white shadow-xs border border-[#0B2229] opacity-0 group-hover/logo:opacity-100 transition-opacity cursor-pointer"
                 >
                   <Camera className="w-2.5 h-2.5" />
                 </button>
@@ -190,33 +180,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </div>
 
             {!isCollapsed && (
-              <div className="flex flex-col min-w-0 transition-opacity duration-200">
-                <span className="text-sm font-extrabold text-white tracking-tight truncate leading-tight group-hover:text-teal-300 transition-colors">
-                  {settings.nama_sistem || 'SIMLAB AR-RAHMAH'}
+              <div className="flex flex-col min-w-0">
+                <span className="text-[13px] font-semibold text-white tracking-tight leading-snug">
+                  SIMLAB AR-RAHMAH
                 </span>
-                <div className="flex items-center gap-1.5 mt-0.5">
-                  <span className="text-[10px] font-bold text-amber-400 uppercase tracking-wider truncate flex items-center gap-1">
-                    <span className="w-1.5 h-1.5 rounded-full bg-teal-400 inline-block"></span>
-                    IPA TERPADU
-                  </span>
-                  {isAdmin && (
-                    <>
-                      <span aria-hidden="true" className="text-slate-600">·</span>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setIsEditLogoOpen(true);
-                        }}
-                        className="text-[9.5px] font-semibold text-slate-400 hover:text-teal-300 flex items-center gap-0.5 transition-colors"
-                        title="Ubah Logo Laboratorium (Khusus Admin)"
-                      >
-                        <Pencil className="w-2 h-2 text-teal-400" />
-                        <span>Edit Logo</span>
-                      </button>
-                    </>
-                  )}
-                </div>
+                <span className="text-[11px] text-teal-300/80 font-normal">
+                  TA {settings.tahun_ajaran || '2026/2027'} · Sistem Aktif
+                </span>
               </div>
             )}
           </div>
@@ -224,55 +194,34 @@ export const Sidebar: React.FC<SidebarProps> = ({
           {onToggleCollapse && (
             <button
               onClick={onToggleCollapse}
-              className={`hidden lg:flex items-center justify-center p-1.5 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 border border-slate-800 transition-all ${
-                isCollapsed ? 'mt-1 w-7 h-7' : 'shrink-0'
-              }`}
-              title={isCollapsed ? 'Perluas Sidebar' : 'Kecilkan Sidebar (Collapsed)'}
+              className="hidden lg:flex items-center justify-center p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+              title={isCollapsed ? 'Perluas Sidebar' : 'Kecilkan Sidebar'}
             >
               {isCollapsed ? (
-                <ChevronRight className="w-4 h-4 text-amber-400" />
+                <ChevronRight className="w-4 h-4" />
               ) : (
-                <PanelLeftClose className="w-4 h-4 text-slate-400 hover:text-teal-300" />
+                <PanelLeftClose className="w-4 h-4" />
               )}
             </button>
           )}
 
           <button
             onClick={onCloseMobile}
-            className="lg:hidden text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition-colors"
+            className="lg:hidden text-slate-400 hover:text-white p-1 rounded-lg hover:bg-white/10"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        {!isCollapsed ? (
-          <div className="px-4 py-2 bg-slate-950/50 border-b border-slate-800/60 transition-all duration-200">
-            <p className="text-[10.5px] font-medium text-slate-300 leading-tight">
-              Laboratorium IPA Terpadu SMP dan SMA IT Ar-Rahmah Cendekia
-            </p>
-            <div className="flex items-center justify-between text-[10px] font-mono mt-1">
-              <span className="text-amber-400/90 font-semibold">TA {settings.tahun_ajaran || '2026'}</span>
-              <span className="text-teal-400 flex items-center gap-1">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-                Sistem Aktif
-              </span>
-            </div>
-          </div>
-        ) : (
-          <div className="py-1.5 border-b border-slate-800/60 flex justify-center">
-            <div className="w-2 h-2 rounded-full bg-teal-400/80 shadow-xs" title="Laboratorium IPA Terpadu SMP & SMA IT Ar-Rahmah Cendekia" />
-          </div>
-        )}
-
+        {/* Navigation Links */}
         <div
-          className={`py-3 space-y-1.5 overflow-y-auto max-h-[calc(100vh-270px)] ${
-            isCollapsed ? 'px-2' : 'px-3'
+          className={`py-4 space-y-1 overflow-y-auto max-h-[calc(100vh-190px)] ${
+            isCollapsed ? 'px-2.5' : 'px-3'
           }`}
         >
           {!isCollapsed && (
-            <div className="px-3 pb-1.5 text-[10px] font-extrabold text-slate-400 uppercase tracking-widest flex items-center justify-between">
-              <span>Menu Navigasi</span>
-              <span className="text-[9px] text-amber-400/80 font-mono">SIMLAB</span>
+            <div className="px-3 pb-2 text-[10px] font-semibold text-slate-400/80 uppercase tracking-wider">
+              Menu Utama
             </div>
           )}
 
@@ -284,28 +233,26 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <div key={item.id} className="relative group">
                 <button
                   onClick={() => handleSelectTab(item.id)}
-                  className={`w-full flex items-center rounded-xl text-xs font-semibold transition-all ${
+                  className={`w-full flex items-center rounded-lg text-[13px] transition-all cursor-pointer ${
                     isCollapsed
                       ? 'justify-center p-2.5'
                       : 'justify-between px-3 py-2.5'
                   } ${
                     isActive
-                      ? 'bg-gradient-to-r from-teal-600 to-emerald-600 text-white font-bold shadow-md shadow-teal-950/60 border border-teal-400/30 ring-1 ring-teal-400/20'
-                      : 'text-slate-300 hover:text-white hover:bg-slate-800/80'
+                      ? 'bg-teal-600/25 text-white font-semibold border border-teal-400/25'
+                      : 'text-slate-300 font-normal hover:text-white hover:bg-white/5 border border-transparent'
                   }`}
                 >
                   <div className={`flex items-center truncate ${isCollapsed ? 'justify-center relative' : 'gap-3'}`}>
                     <Icon
-                      className={`w-4 h-4 shrink-0 transition-colors ${
-                        isActive
-                          ? 'text-white'
-                          : 'text-slate-400 group-hover:text-teal-300'
+                      className={`w-4 h-4 shrink-0 ${
+                        isActive ? 'text-teal-300' : 'text-slate-400 group-hover:text-slate-200'
                       }`}
                     />
 
                     {isCollapsed && item.badge && (
                       <span
-                        className={`absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full border border-slate-900 ${
+                        className={`absolute -top-1 -right-1 w-2 h-2 rounded-full ${
                           item.dotColor || 'bg-amber-400'
                         }`}
                       />
@@ -316,10 +263,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
                   {!isCollapsed && item.badge && (
                     <span
-                      className={`text-[9.5px] font-bold px-2 py-0.5 rounded-md shrink-0 ml-1.5 ${
+                      className={`text-[10.5px] font-medium px-1.5 py-0.5 rounded-md tabular-nums shrink-0 ml-1.5 ${
                         isActive
-                          ? 'bg-white/20 text-white'
-                          : item.badgeColor || 'bg-slate-800 text-slate-300'
+                          ? 'bg-white/15 text-white'
+                          : item.badgeColor || 'bg-white/10 text-slate-300'
                       }`}
                     >
                       {item.badge}
@@ -328,17 +275,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 </button>
 
                 {isCollapsed && (
-                  <div className="absolute left-full top-1/2 -translate-y-1/2 ml-3 px-3 py-1.5 bg-slate-900 text-white text-xs font-semibold rounded-xl shadow-2xl border border-slate-700/90 whitespace-nowrap z-50 pointer-events-none opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-150 flex items-center gap-2">
-                    <span className="text-white">{item.label}</span>
-                    {item.badge && (
-                      <span
-                        className={`text-[9.5px] font-bold px-1.5 py-0.5 rounded ${
-                          item.badgeColor || 'bg-amber-500/20 text-amber-300'
-                        }`}
-                      >
-                        {item.badge}
-                      </span>
-                    )}
+                  <div className="absolute left-full top-1/2 -translate-y-1/2 ml-3 px-2.5 py-1.5 bg-slate-900 text-white text-xs font-medium rounded-lg shadow-xl border border-slate-700 whitespace-nowrap z-50 pointer-events-none opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all">
+                    {item.label}
                   </div>
                 )}
               </div>
@@ -347,79 +285,53 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
       </div>
 
-      {/* Bottom Part: User Profile & Logout Button */}
-      <div
-        className={`border-t border-slate-800/90 bg-[#071120] space-y-2 transition-all ${
-          isCollapsed ? 'p-2' : 'p-3'
-        }`}
-      >
-        <div className="relative group">
-          <div
-            onClick={onOpenProfileModal}
-            className={`rounded-xl bg-slate-900/90 border border-slate-800 flex items-center cursor-pointer hover:border-teal-500/50 hover:bg-slate-800/80 transition-all ${
-              isCollapsed ? 'justify-center p-2' : 'justify-between p-2.5 gap-2.5'
-            }`}
-            title={!isCollapsed ? 'Klik untuk kelola profil & akun' : undefined}
-          >
-            <div className={`flex items-center truncate ${isCollapsed ? 'justify-center' : 'gap-2.5'}`}>
-              {currentUser?.avatarUrl ? (
-                <img
-                  src={currentUser.avatarUrl}
-                  alt={currentUser.name}
-                  className="w-8 h-8 rounded-lg object-cover border border-teal-500/50 shrink-0 shadow-xs"
-                />
-              ) : (
-                <div className="w-8 h-8 rounded-lg bg-teal-500/20 text-teal-300 border border-teal-500/30 flex items-center justify-center font-bold text-xs shrink-0 group-hover:border-teal-400">
-                  {currentUser?.avatarInitials || 'ARC'}
-                </div>
-              )}
-
-              {!isCollapsed && (
-                <div className="truncate">
-                  <div className="text-xs font-bold text-white truncate group-hover:text-teal-300 transition-colors">
-                    {currentUser?.name || 'Petugas Lab'}
-                  </div>
-                  <div className="text-[10px] text-amber-400/90 font-medium truncate">
-                    {currentUser?.roleTitle || 'Petugas'}
-                  </div>
-                </div>
-              )}
-            </div>
+      {/* Bottom Part: User Profile & Logout */}
+      <div className={`border-t border-white/10 space-y-1.5 ${isCollapsed ? 'p-2.5' : 'p-3'}`}>
+        <div
+          onClick={onOpenProfileModal}
+          className={`rounded-lg hover:bg-white/5 flex items-center cursor-pointer transition-colors ${
+            isCollapsed ? 'justify-center p-2' : 'justify-between p-2 gap-2.5'
+          }`}
+          title="Kelola profil & akun"
+        >
+          <div className={`flex items-center truncate ${isCollapsed ? 'justify-center' : 'gap-2.5'}`}>
+            {currentUser?.avatarUrl ? (
+              <img
+                src={currentUser.avatarUrl}
+                alt={currentUser.name}
+                className="w-8 h-8 rounded-full object-cover border border-white/20 shrink-0"
+              />
+            ) : (
+              <div className="w-8 h-8 rounded-full bg-teal-600/30 text-teal-200 flex items-center justify-center font-semibold text-xs shrink-0">
+                {currentUser?.avatarInitials || 'ARC'}
+              </div>
+            )}
 
             {!isCollapsed && (
-              <ShieldCheck className="w-4 h-4 text-teal-400 shrink-0 group-hover:scale-110 transition-transform" />
+              <div className="truncate">
+                <div className="text-xs font-medium text-white truncate">
+                  {currentUser?.name || 'Petugas Lab'}
+                </div>
+                <div className="text-[11px] text-slate-400 truncate">
+                  {currentUser?.roleTitle || 'Petugas'}
+                </div>
+              </div>
             )}
           </div>
-
-          {isCollapsed && (
-            <div className="absolute left-full bottom-2 ml-3 p-2.5 bg-slate-900 text-white text-xs font-semibold rounded-xl shadow-2xl border border-slate-700/90 whitespace-nowrap z-50 pointer-events-none opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-150">
-              <div className="font-bold text-white">{currentUser?.name || 'Petugas'}</div>
-              <div className="text-[10px] text-teal-400 font-medium">{currentUser?.roleTitle || 'Petugas Lab'}</div>
-              <div className="text-[9px] text-slate-400 mt-0.5">Klik untuk kelola profil</div>
-            </div>
-          )}
         </div>
 
-        <div className="relative group">
-          <button
-            onClick={() => {
-              logout();
-              onCloseMobile();
-            }}
-            className={`w-full flex items-center rounded-xl text-xs font-bold text-rose-400 hover:text-white hover:bg-rose-950/60 border border-transparent hover:border-rose-900/60 transition-all ${
-              isCollapsed ? 'justify-center p-2.5' : 'justify-center gap-2 px-3 py-2'
-            }`}
-          >
-            <LogOut className="w-4 h-4" />
-            {!isCollapsed && <span>Keluar Sistem</span>}
-          </button>
-
-          {isCollapsed && (
-            <div className="absolute left-full bottom-2 ml-3 px-3 py-1.5 bg-slate-900 text-rose-300 text-xs font-semibold rounded-xl shadow-2xl border border-rose-900/60 whitespace-nowrap z-50 pointer-events-none opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-150">
-              Keluar Sistem
-            </div>
-          )}
-        </div>
+        <button
+          onClick={() => {
+            logout();
+            onCloseMobile();
+          }}
+          className={`w-full flex items-center rounded-lg text-xs font-medium text-slate-300 hover:text-rose-300 hover:bg-rose-500/10 transition-colors cursor-pointer ${
+            isCollapsed ? 'justify-center p-2' : 'gap-2.5 px-3 py-2'
+          }`}
+        >
+          <LogOut className="w-4 h-4" />
+          {!isCollapsed && <span>Keluar Sistem</span>}
+        </button>
       </div>
     </aside>
   );
@@ -434,9 +346,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <div className="lg:hidden fixed inset-0 z-50 flex no-print">
           <div
             onClick={onCloseMobile}
-            className="fixed inset-0 bg-slate-950/70 backdrop-blur-xs animate-in fade-in duration-200"
+            className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs"
           />
-          <div className="relative z-10 animate-in slide-in-from-left duration-200">
+          <div className="relative z-10">
             {sidebarContent}
           </div>
         </div>
