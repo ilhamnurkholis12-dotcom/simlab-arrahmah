@@ -79,6 +79,20 @@ import {
 
 export const AUTHORIZED_HEAD_OF_LAB_EMAIL = 'Ilham.nurkholis114@guru.sma.belajar.id';
 
+// Helper debounced localStorage agar main thread tidak freeze saat data masuk bersamaan
+const useDebouncedLocalStorage = (key: string, value: unknown, delay = 400) => {
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      try {
+        localStorage.setItem(key, JSON.stringify(value));
+      } catch (err) {
+        console.error(`[localStorage] Gagal menyimpan ${key}:`, err);
+      }
+    }, delay);
+    return () => clearTimeout(timer);
+  }, [key, value, delay]);
+};
+
 // Helper validasi & normalisasi data siswa
 const isValidNisn = (nisn?: string | null): boolean => {
   if (!nisn) return false;
@@ -371,9 +385,7 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     return INITIAL_TOOL_LOANS;
   });
 
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEY_LOANS, JSON.stringify(loans));
-  }, [loans]);
+  useDebouncedLocalStorage(STORAGE_KEY_LOANS, loans);
 
   // Modul Kalibrasi Alat Presisi & Sensor Laboratorium
   const [calibrations, setCalibrations] = useState<CalibrationRecord[]>(() => {
@@ -389,9 +401,7 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     return INITIAL_CALIBRATIONS;
   });
 
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEY_CALIBRATIONS, JSON.stringify(calibrations));
-  }, [calibrations]);
+  useDebouncedLocalStorage(STORAGE_KEY_CALIBRATIONS, calibrations);
 
   // Slideshow & Media Banners State
   const [slides, setSlides] = useState<LabBannerItem[]>(() => {
@@ -485,9 +495,7 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     return [];
   });
 
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEY_PASSWORD_LOGS, JSON.stringify(passwordChangeLogs));
-  }, [passwordChangeLogs]);
+  useDebouncedLocalStorage(STORAGE_KEY_PASSWORD_LOGS, passwordChangeLogs);
 
   // 0. Accounts state
   const [accounts, setAccounts] = useState<UserAccount[]>(() => {
@@ -513,9 +521,7 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     return INITIAL_ACCOUNTS;
   });
 
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEY_ACCOUNTS, JSON.stringify(accounts));
-  }, [accounts]);
+  useDebouncedLocalStorage(STORAGE_KEY_ACCOUNTS, accounts);
 
   // 1. Current user
   const [currentUser, setCurrentUser] = useState<UserAccount | null>(() => {
@@ -609,17 +615,9 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     return DEFAULT_PENGATURAN_SISTEM;
   });
 
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEY_ITEMS, JSON.stringify(items));
-  }, [items]);
-
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEY_TRX, JSON.stringify(transactions));
-  }, [transactions]);
-
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEY_SETTINGS, JSON.stringify(settings));
-  }, [settings]);
+  useDebouncedLocalStorage(STORAGE_KEY_ITEMS, items);
+  useDebouncedLocalStorage(STORAGE_KEY_TRX, transactions);
+  useDebouncedLocalStorage(STORAGE_KEY_SETTINGS, settings);
 
   const updateSettings = (newSettings: Partial<PengaturanSistem>) => {
     const next = {
@@ -659,9 +657,7 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     return DEFAULT_KOP_CONFIG;
   });
 
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEY_KOP, JSON.stringify(kopConfig));
-  }, [kopConfig]);
+  useDebouncedLocalStorage(STORAGE_KEY_KOP, kopConfig);
 
   const updateKopConfig = (updates: Partial<KopBeritaAcaraConfig>) => {
     const next = { ...kopConfig, ...updates };
@@ -718,20 +714,14 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     return INITIAL_LAB_ACTIVITIES;
   });
 
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEY_LAB_CLASSES, JSON.stringify(classes));
-  }, [classes]);
+  useDebouncedLocalStorage(STORAGE_KEY_LAB_CLASSES, classes);
+  useDebouncedLocalStorage(STORAGE_KEY_LAB_STUDENTS, students);
+  useDebouncedLocalStorage(STORAGE_KEY_LAB_ACTIVITIES, labActivities);
 
+  // Real-time listener Cloud Firestore (Hanya aktif setelah user login)
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY_LAB_STUDENTS, JSON.stringify(students));
-  }, [students]);
+    if (!currentUser) return;
 
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEY_LAB_ACTIVITIES, JSON.stringify(labActivities));
-  }, [labActivities]);
-
-  // Real-time listener Cloud Firestore (Otomatis sinkron di semua perangkat)
-  useEffect(() => {
     const unsubItems = subscribeCollection<InventoryItem>(COLLECTIONS.ITEMS, (remoteItems) => {
       setItems(remoteItems);
     });
@@ -796,7 +786,7 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       unsubCalibrations();
       unsubConfig();
     };
-  }, []);
+  }, [currentUser?.id]);
 
   // Helper Pengecekan Otoritas Akses Laboratorium (Access Control List)
   const canEditLab = (labId: LabId): boolean => {
@@ -2089,6 +2079,22 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const updateCurrentUserPhoto = (photoDataUrl: string): { success: boolean; message: string } => {
     if (!currentUser) return { success: false, message: 'Pengguna belum login.' };
+
+    // Validasi format hanya JPG / JPEG / PNG / WebP
+    const isValidFormat = /^data:image\/(jpeg|jpg|png|WebP);base64,/i.test(photoDataUrl);
+    if (!isValidFormat) {
+      const msg = 'Format foto harus JPG, JPEG, PNG, atau WebP.';
+      showToast({ type: 'error', title: 'Format Tidak Didukung', message: msg });
+      return { success: false, message: msg };
+    }
+
+    // Cegah crash QuotaExceededError di localStorage & batas 1MB Firestore
+    const MAX_DATA_URL_LENGTH = 700 * 1024; // ~500 KB ukuran file asli
+    if (photoDataUrl.length > MAX_DATA_URL_LENGTH) {
+      const msg = 'Ukuran foto terlalu besar. Gunakan foto di bawah 500 KB atau kompres terlebih dahulu.';
+      showToast({ type: 'error', title: 'Gagal Mengubah Foto', message: msg });
+      return { success: false, message: msg };
+    }
 
     const updated = {
       ...currentUser,
@@ -3497,7 +3503,7 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             name: row.namaBarang,
             category,
             primaryLab: row.labId,
-            unit: (row as { unit?: string }).unit || 'unit',           
+            unit: (row as { unit?: string }).unit || 'unit',
             initialStock2026: 0,
             totalIn: row.jumlahExtracted,
             totalOut: 0,
@@ -3582,90 +3588,118 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     return execResult;
   };
 
+  const contextValue = useMemo(
+    () => ({
+      toasts,
+      showToast,
+      removeToast,
+      currentUser,
+      accounts,
+      items,
+      transactions,
+      settings,
+      updateSettings,
+      resetSettingsToDefault,
+      kopConfig,
+      updateKopConfig,
+      resetKopConfigToDefault,
+      passwordChangeLogs,
+      requestPasswordChangeVerification,
+      verifyAndChangePassword,
+      clearPasswordChangeLogs,
+      login,
+      logout,
+      switchUserRole,
+      canManageUsers,
+      isHeadOfLab,
+      addUserAccount,
+      updateUserAccount,
+      deleteUserAccount,
+      resetUserPassword,
+      addItem,
+      updateItem,
+      deleteItem,
+      batchDeleteItems,
+      batchAssignItemsToLab,
+      updateMinStockThreshold,
+      addTransaction,
+      transferStock,
+      lowStockItems,
+      resetToDefaultData,
+      clearAllInventoryAndLogs,
+      exportDatabaseJson,
+      importDatabaseJson,
+      importExcelData,
+      classes,
+      students,
+      labActivities,
+      canEditLab,
+      addLabActivity,
+      updateLabActivity,
+      deleteLabActivity,
+      labActivitiesSummary,
+      getLabActivitiesSummary,
+      resetLabActivitiesByCluster,
+      wipeOutAllLabActivities,
+      addLabClass,
+      addLabStudent,
+      importStudentsFromExcel,
+      updateLabStudent,
+      updateStudentStatus,
+      deleteLabStudent,
+      deleteLabClass,
+      importMultiClassStudents,
+      isAdmin,
+      isGuru,
+      schoolLevelFilter,
+      setSchoolLevelFilter,
+      loans,
+      addToolLoan,
+      returnToolLoan,
+      deleteToolLoan,
+      slides,
+      updateSlides,
+      calibrations,
+      dueCalibrations,
+      overdueCalibrationsCount,
+      dueSoonCalibrationsCount,
+      addCalibrationRecord,
+      updateCalibrationRecord,
+      deleteCalibrationRecord,
+      performCalibrationTest,
+      updateCurrentUserPhoto,
+      loginAsync,
+    }),
+    [
+      toasts,
+      currentUser,
+      accounts,
+      items,
+      transactions,
+      settings,
+      kopConfig,
+      passwordChangeLogs,
+      canManageUsers,
+      isHeadOfLab,
+      lowStockItems,
+      classes,
+      students,
+      labActivities,
+      labActivitiesSummary,
+      isAdmin,
+      isGuru,
+      schoolLevelFilter,
+      loans,
+      slides,
+      calibrations,
+      dueCalibrations,
+      overdueCalibrationsCount,
+      dueSoonCalibrationsCount,
+    ]
+  );
+
   return (
-    <InventoryContext.Provider
-      value={{
-        toasts,
-        showToast,
-        removeToast,
-        currentUser,
-        accounts,
-        items,
-        transactions,
-        settings,
-        updateSettings,
-        resetSettingsToDefault,
-        kopConfig,
-        updateKopConfig,
-        resetKopConfigToDefault,
-        passwordChangeLogs,
-        requestPasswordChangeVerification,
-        verifyAndChangePassword,
-        clearPasswordChangeLogs,
-        login,
-        logout,
-        switchUserRole,
-        canManageUsers,
-        isHeadOfLab,
-        addUserAccount,
-        updateUserAccount,
-        deleteUserAccount,
-        resetUserPassword,
-        addItem,
-        updateItem,
-        deleteItem,
-        batchDeleteItems,
-        batchAssignItemsToLab,
-        updateMinStockThreshold,
-        addTransaction,
-        transferStock,
-        lowStockItems,
-        resetToDefaultData,
-        clearAllInventoryAndLogs,
-        exportDatabaseJson,
-        importDatabaseJson,
-        importExcelData,
-        classes,
-        students,
-        labActivities,
-        canEditLab,
-        addLabActivity,
-        updateLabActivity,
-        deleteLabActivity,
-        labActivitiesSummary,
-        getLabActivitiesSummary,
-        resetLabActivitiesByCluster,
-        wipeOutAllLabActivities,
-        addLabClass,
-        addLabStudent,
-        importStudentsFromExcel,
-        updateLabStudent,
-        updateStudentStatus,
-        deleteLabStudent,
-        deleteLabClass,
-        importMultiClassStudents,
-        isAdmin,
-        isGuru,
-        schoolLevelFilter,
-        setSchoolLevelFilter,
-        loans,
-        addToolLoan,
-        returnToolLoan,
-        deleteToolLoan,
-        slides,
-        updateSlides,
-        calibrations,
-        dueCalibrations,
-        overdueCalibrationsCount,
-        dueSoonCalibrationsCount,
-        addCalibrationRecord,
-        updateCalibrationRecord,
-        deleteCalibrationRecord,
-        performCalibrationTest,
-        updateCurrentUserPhoto,
-        loginAsync,
-      }}
-    >
+    <InventoryContext.Provider value={contextValue}>
       {children}
     </InventoryContext.Provider>
   );

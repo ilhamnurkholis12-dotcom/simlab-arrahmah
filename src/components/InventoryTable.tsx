@@ -99,6 +99,9 @@ export const InventoryTable: React.FC<InventoryTableProps> = ({
   const [isBatchAssignModalOpen, setIsBatchAssignModalOpen] = useState(false);
   const [batchTargetLab, setBatchTargetLab] = useState<LabId | 'ALL'>('KIMIA');
 
+  // Lazy Print Table State (agar DOM tidak terbebani ratusan baris print-only saat browsing)
+  const [isPrinting, setIsPrinting] = useState(false);
+
   // State Hapus Data Inventaris (Manual Satu Persatu)
   const [itemToDelete, setItemToDelete] = useState<InventoryItem | null>(null);
 
@@ -415,7 +418,7 @@ export const InventoryTable: React.FC<InventoryTableProps> = ({
     );
   }, [filteredItems, selectedLab]);
 
-  // Dedicated Print Report Handler (replaces plain inline window.print)
+  // Dedicated Print Report Handler (renders print table lazily only when printing)
   const handlePrintReport = () => {
     if (filteredItems.length === 0) {
       showToast({
@@ -436,21 +439,24 @@ export const InventoryTable: React.FC<InventoryTableProps> = ({
 
     const restoreTitle = () => {
       document.title = originalTitle;
+      setIsPrinting(false);
       window.removeEventListener('afterprint', restoreTitle);
     };
     window.addEventListener('afterprint', restoreTitle);
 
-    try {
-      window.print();
-    } catch {
-      restoreTitle();
-      showToast({
-        type: 'error',
-        title: 'Gagal Membuka Dialog Cetak',
-        message: 'Silakan tekan Ctrl+P (atau Cmd+P) atau gunakan menu Laporan Resmi untuk mengunduh PDF.',
-      });
-      return;
-    }
+    setIsPrinting(true);
+    setTimeout(() => {
+      try {
+        window.print();
+      } catch {
+        restoreTitle();
+        showToast({
+          type: 'error',
+          title: 'Gagal Membuka Dialog Cetak',
+          message: 'Silakan tekan Ctrl+P (atau Cmd+P) atau gunakan menu Laporan Resmi untuk mengunduh PDF.',
+        });
+      }
+    }, 50);
 
     // Safety fallback for browsers that skip afterprint in sandboxed frames
     setTimeout(restoreTitle, 3000);
@@ -1264,93 +1270,95 @@ export const InventoryTable: React.FC<InventoryTableProps> = ({
               </div>
             )}
 
-            {/* Complete Printable Report Table (ALL filteredItems, no pagination, no checkboxes/actions) */}
-            <div className="print-only">
-              <table className="w-full text-left border-collapse print-table">
-                <thead>
-                  <tr>
-                    <th className="w-9 text-center">No</th>
-                    <th className="w-24">Kode</th>
-                    <th>Nama Barang & Spesifikasi</th>
-                    <th className="w-24">Lab Utama</th>
-                    <th className="w-24">Lokasi / Rak</th>
-                    <th className="w-14 text-right">Awal</th>
-                    <th className="w-14 text-right">Masuk</th>
-                    <th className="w-14 text-right">Keluar</th>
-                    <th className="w-20 text-right">Total Stok</th>
-                    <th className="w-14 text-center">Min</th>
-                    <th className="w-28">Kondisi Fisik</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredItems.map((item, idx) => {
-                    const labStockDisplay =
-                      selectedLab === 'ALL'
-                        ? item.currentTotalStock
-                        : item.distribution[selectedLab] || 0;
-                    const damageCount = (item.conditionLightDamage || 0) + (item.conditionHeavyDamage || 0);
-                    const statusLabel =
-                      item.calibrationStatus === 'Perlu Kalibrasi'
-                        ? 'Perlu Kalibrasi'
-                        : item.calibrationStatus === 'Rusak' ||
-                          (item.conditionHeavyDamage > 0 && item.conditionGood === 0)
-                        ? 'Rusak'
-                        : 'Baik';
+            {/* Complete Printable Report Table (Hanya dirender saat mode cetak aktif agar DOM tetap ringan) */}
+            {isPrinting && (
+              <div className="print-only">
+                <table className="w-full text-left border-collapse print-table">
+                  <thead>
+                    <tr>
+                      <th className="w-9 text-center">No</th>
+                      <th className="w-24">Kode</th>
+                      <th>Nama Barang & Spesifikasi</th>
+                      <th className="w-24">Lab Utama</th>
+                      <th className="w-24">Lokasi / Rak</th>
+                      <th className="w-14 text-right">Awal</th>
+                      <th className="w-14 text-right">Masuk</th>
+                      <th className="w-14 text-right">Keluar</th>
+                      <th className="w-20 text-right">Total Stok</th>
+                      <th className="w-14 text-center">Min</th>
+                      <th className="w-28">Kondisi Fisik</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredItems.map((item, idx) => {
+                      const labStockDisplay =
+                        selectedLab === 'ALL'
+                          ? item.currentTotalStock
+                          : item.distribution[selectedLab] || 0;
+                      const damageCount = (item.conditionLightDamage || 0) + (item.conditionHeavyDamage || 0);
+                      const statusLabel =
+                        item.calibrationStatus === 'Perlu Kalibrasi'
+                          ? 'Perlu Kalibrasi'
+                          : item.calibrationStatus === 'Rusak' ||
+                            (item.conditionHeavyDamage > 0 && item.conditionGood === 0)
+                          ? 'Rusak'
+                          : 'Baik';
 
-                    return (
-                      <tr key={`print-${item.id}`}>
-                        <td className="text-center font-mono">{idx + 1}</td>
-                        <td className="font-mono font-semibold whitespace-nowrap">{item.code}</td>
-                        <td>
-                          <div className="font-bold">{item.name}</div>
-                          <div className="text-[7pt] text-slate-600">
-                            {item.category}
-                            {item.brandOrSpec ? ` · ${item.brandOrSpec}` : ''}
-                            {item.expiredDate ? ` · Exp: ${item.expiredDate}` : ''}
-                          </div>
-                        </td>
-                        <td>
-                          {item.primaryLab === 'ALL'
-                            ? 'Semua Lab'
-                            : LAB_DEFINITIONS[item.primaryLab]?.shortName || item.primaryLab}
-                        </td>
-                        <td>{item.storageRack || '-'}</td>
-                        <td className="text-right font-mono">{item.initialStock2026}</td>
-                        <td className="text-right font-mono">+{item.totalIn}</td>
-                        <td className="text-right font-mono">-{item.totalOut}</td>
-                        <td className="text-right font-mono font-bold">
-                          {labStockDisplay} {item.unit}
-                        </td>
-                        <td className="text-center font-mono">{item.minStockAlert}</td>
-                        <td>
-                          <div className="font-bold">{statusLabel}</div>
-                          <div className="text-[7pt] font-mono">
-                            Baik: {item.conditionGood}
-                            {damageCount > 0 ? ` | Rusak: ${damageCount}` : ''}
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-                <tfoot>
-                  <tr className="font-bold bg-slate-100">
-                    <td colSpan={5} className="text-right uppercase">
-                      Total Keseluruhan ({filteredItems.length} Jenis Barang):
-                    </td>
-                    <td className="text-right font-mono">{printTotals.totalInitial}</td>
-                    <td className="text-right font-mono">+{printTotals.totalIn}</td>
-                    <td className="text-right font-mono">-{printTotals.totalOut}</td>
-                    <td className="text-right font-mono">
-                      {printTotals.totalStock.toLocaleString('id-ID')}
-                    </td>
-                    <td colSpan={2} className="text-center font-mono">
-                      Baik: {printTotals.totalGood} | Rusak: {printTotals.totalDamage}
-                    </td>
-                  </tr>
-                </tfoot>
-              </table>
-            </div>
+                      return (
+                        <tr key={`print-${item.id}`}>
+                          <td className="text-center font-mono">{idx + 1}</td>
+                          <td className="font-mono font-semibold whitespace-nowrap">{item.code}</td>
+                          <td>
+                            <div className="font-bold">{item.name}</div>
+                            <div className="text-[7pt] text-slate-600">
+                              {item.category}
+                              {item.brandOrSpec ? ` · ${item.brandOrSpec}` : ''}
+                              {item.expiredDate ? ` · Exp: ${item.expiredDate}` : ''}
+                            </div>
+                          </td>
+                          <td>
+                            {item.primaryLab === 'ALL'
+                              ? 'Semua Lab'
+                              : LAB_DEFINITIONS[item.primaryLab]?.shortName || item.primaryLab}
+                          </td>
+                          <td>{item.storageRack || '-'}</td>
+                          <td className="text-right font-mono">{item.initialStock2026}</td>
+                          <td className="text-right font-mono">+{item.totalIn}</td>
+                          <td className="text-right font-mono">-{item.totalOut}</td>
+                          <td className="text-right font-mono font-bold">
+                            {labStockDisplay} {item.unit}
+                          </td>
+                          <td className="text-center font-mono">{item.minStockAlert}</td>
+                          <td>
+                            <div className="font-bold">{statusLabel}</div>
+                            <div className="text-[7pt] font-mono">
+                              Baik: {item.conditionGood}
+                              {damageCount > 0 ? ` | Rusak: ${damageCount}` : ''}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                  <tfoot>
+                    <tr className="font-bold bg-slate-100">
+                      <td colSpan={5} className="text-right uppercase">
+                        Total Keseluruhan ({filteredItems.length} Jenis Barang):
+                      </td>
+                      <td className="text-right font-mono">{printTotals.totalInitial}</td>
+                      <td className="text-right font-mono">+{printTotals.totalIn}</td>
+                      <td className="text-right font-mono">-{printTotals.totalOut}</td>
+                      <td className="text-right font-mono">
+                        {printTotals.totalStock.toLocaleString('id-ID')}
+                      </td>
+                      <td colSpan={2} className="text-center font-mono">
+                        Baik: {printTotals.totalGood} | Rusak: {printTotals.totalDamage}
+                      </td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            )}
           </>
         )}
       </div>
