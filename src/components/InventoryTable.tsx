@@ -467,7 +467,7 @@ export const InventoryTable: React.FC<InventoryTableProps> = ({
       {/* Official Printable Report Header */}
       <PrintReportHeader
         title="Laporan Rekapitulasi Inventaris Alat & Bahan Laboratorium"
-        subtitle={`Daftar Lengkap Stok, Mutasi, dan Kondisi Fisik Alat Praktikum TA ${settings.tahun_ajaran || '2025/2026'}`}
+        subtitle={`Daftar Lengkap Stok, Mutasi, dan Kondisi Fisik Alat Praktikum TA ${settings.tahun_ajaran || '2026/2027'}`}
         selectedLab={selectedLab}
         extraMetadata={[
           { label: 'Total Item Terfilter', value: `${filteredItems.length} barang` },
@@ -481,7 +481,7 @@ export const InventoryTable: React.FC<InventoryTableProps> = ({
       />
 
       {/* Search & Top Action Bar (hidden on print) */}
-      <div className="no-print bg-white/95 backdrop-blur-xs p-5 sm:p-6 rounded-3xl border border-slate-200/90 shadow-sm space-y-4">
+      <div className="no-print bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs space-y-3.5">
         <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3.5">
           {/* Main search bar */}
           <div className="relative flex-1">
@@ -553,7 +553,7 @@ export const InventoryTable: React.FC<InventoryTableProps> = ({
               className="min-h-[40px] px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl flex items-center gap-1.5 shadow-xs transition-all whitespace-nowrap hover:shadow-md"
             >
               <Plus className="w-4 h-4 text-teal-400" />
-              <span>+ Tambah Barang Baru</span>
+              <span>Tambah Barang Baru</span>
             </button>
           </div>
         </div>
@@ -602,7 +602,7 @@ export const InventoryTable: React.FC<InventoryTableProps> = ({
               <select
                 value={selectedCategory}
                 onChange={(e) => setSelectedCategory(e.target.value)}
-                className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-xs focus:ring-2 focus:ring-emerald-700"
+                className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-xs focus:ring-2 focus:ring-teal-600"
               >
                 <option value="ALL">Semua Kategori</option>
                 {categories.map((cat) => (
@@ -621,7 +621,7 @@ export const InventoryTable: React.FC<InventoryTableProps> = ({
               <select
                 value={selectedConditionFilter}
                 onChange={(e) => setSelectedConditionFilter(e.target.value as any)}
-                className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-xs focus:ring-2 focus:ring-teal-700"
+                className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-xs focus:ring-2 focus:ring-teal-600"
               >
                 <option value="ALL">Semua Status & Kondisi</option>
                 <option value="GOOD">Kondisi: Bagus / Siap Pakai</option>
@@ -663,7 +663,7 @@ export const InventoryTable: React.FC<InventoryTableProps> = ({
                 </span>
                 <button
                   onClick={resetAllFilters}
-                  className="text-emerald-800 font-semibold hover:underline flex items-center gap-1"
+                  className="text-teal-700 font-semibold hover:underline flex items-center gap-1"
                 >
                   <X className="w-3.5 h-3.5" />
                   <span>Reset Semua Filter</span>
@@ -675,7 +675,7 @@ export const InventoryTable: React.FC<InventoryTableProps> = ({
       </div>
 
       {/* Main Table View (Desktop) & Cards (Mobile) */}
-      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-xs print-clean">
+      <div className="bg-white rounded-2xl border border-slate-200/80 overflow-hidden shadow-xs print-clean">
         {/* Table Header Summary / Bulk Action Banner */}
         {selectedItemIds.size > 0 ? (
           <div className="no-print px-4 py-3 bg-teal-50/95 border-b border-teal-200 flex flex-wrap items-center justify-between gap-3 text-xs text-teal-950 animate-in fade-in duration-150">
@@ -758,7 +758,7 @@ export const InventoryTable: React.FC<InventoryTableProps> = ({
               <strong className="font-mono text-slate-900">{filteredItems.length}</strong>
               <span> barang inventaris </span>
               {selectedLab !== 'ALL' && (
-                <span className="font-semibold text-emerald-800">
+                <span className="font-semibold text-teal-800">
                   · {LAB_DEFINITIONS[selectedLab].name}
                 </span>
               )}
@@ -994,7 +994,7 @@ export const InventoryTable: React.FC<InventoryTableProps> = ({
                             <button
                               onClick={() => onOpenItemDetail(item)}
                               title="Lihat Detail & QR Label"
-                              className="p-1.5 rounded-lg bg-slate-100 text-slate-800 hover:bg-emerald-100 hover:text-emerald-900 transition-colors"
+                              className="p-1.5 rounded-lg bg-slate-100 text-slate-800 hover:bg-teal-100 hover:text-teal-900 transition-colors"
                             >
                               <QrCode className="w-4 h-4" />
                             </button>
@@ -1091,7 +1091,7 @@ export const InventoryTable: React.FC<InventoryTableProps> = ({
                             <span aria-hidden="true" className="text-slate-300">
                               ·
                             </span>
-                            <span className="text-xs font-medium text-emerald-800">
+                            <span className="text-xs font-medium text-teal-800">
                               {item.primaryLab === 'ALL'
                                 ? 'Semua Lab'
                                 : LAB_DEFINITIONS[item.primaryLab]?.shortName}
@@ -1147,10 +1147,10 @@ export const InventoryTable: React.FC<InventoryTableProps> = ({
                     <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5 pt-1">
                       <button
                         onClick={() => onOpenItemDetail(item)}
-                        className="min-h-[44px] py-2 bg-slate-100 text-slate-800 hover:bg-emerald-100 font-semibold text-[11px] rounded-lg flex flex-col items-center justify-center gap-0.5 transition-colors"
+                        className="min-h-[44px] py-2 bg-slate-100 text-slate-800 hover:bg-teal-100 font-semibold text-[11px] rounded-lg flex flex-col items-center justify-center gap-0.5 transition-colors"
                         title="Lihat QR Code & Riwayat Mutasi"
                       >
-                        <QrCode className="w-4 h-4 text-emerald-800" />
+                        <QrCode className="w-4 h-4 text-teal-800" />
                         <span>QR Detail</span>
                       </button>
                       <button
