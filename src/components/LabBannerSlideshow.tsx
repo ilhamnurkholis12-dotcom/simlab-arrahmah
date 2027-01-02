@@ -47,16 +47,19 @@ export const LabBannerSlideshow: React.FC = () => {
   const [uploadProgress, setUploadProgress] = useState(0);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Auto-play interval (5.5 seconds)
+  // Auto-play: 30 detik untuk video, 5 detik untuk gambar
   useEffect(() => {
     if (!isPlaying || slides.length <= 1) return;
 
-    const timer = setInterval(() => {
-      setCurrentIndex((prev) => (prev + 1) % slides.length);
-    }, 5500);
+    const currentSlide = slides[currentIndex];
+    const duration = currentSlide?.type === 'video' ? 30000 : 5000;
 
-    return () => clearInterval(timer);
-  }, [isPlaying, slides.length, currentIndex]);
+    const timer = setTimeout(() => {
+      setCurrentIndex((prev) => (prev + 1) % slides.length);
+    }, duration);
+
+    return () => clearTimeout(timer);
+  }, [isPlaying, slides, currentIndex]);
 
   const handleSaveSlides = (updated: LabBannerItem[]) => {
     if (!isAdmin) {
