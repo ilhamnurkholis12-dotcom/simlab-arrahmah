@@ -104,16 +104,23 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
     <div className="relative min-h-screen w-full overflow-hidden flex flex-col justify-between selection:bg-emerald-500 selection:text-white bg-slate-950 font-sans">
       {/* =========================================================================
           1. SPLIT BACKGROUND (GEDUNG SEKOLAH KIRI | INTERIOR LAB KANAN)
-          Seamless Overlay agar kedua foto menyatu mulus & profesional
+          Seamless Blend menggunakan mask gradasi halus agar tidak ada garis potong
           ========================================================================= */}
       <div className="absolute inset-0 z-0 pointer-events-none overflow-hidden select-none">
-        {/* Sisi Kiri: Foto Gedung Sekolah */}
-        <div className="absolute inset-y-0 left-0 w-1/2 h-full overflow-hidden">
+        
+        {/* Sisi Kiri: Foto Gedung Sekolah dengan Fade Out ke Tengah-Kanan */}
+        <div 
+          className="absolute inset-y-0 left-0 w-[62%] h-full overflow-hidden"
+          style={{
+            maskImage: 'linear-gradient(to right, rgba(0,0,0,1) 60%, rgba(0,0,0,0) 100%)',
+            WebkitMaskImage: 'linear-gradient(to right, rgba(0,0,0,1) 60%, rgba(0,0,0,0) 100%)',
+          }}
+        >
           <img
             src={buildingSrc}
             alt="Gedung Sekolah Ar-Rahmah Cendekia"
             referrerPolicy="no-referrer"
-            className="w-full h-full object-cover object-center filter brightness-[0.95] contrast-[1.03] saturate-[1.05] transition-all duration-700"
+            className="w-full h-full object-cover object-center filter brightness-[0.88] contrast-[1.02] saturate-[1.05]"
             onError={() => {
               if (buildingSrc !== FALLBACK_BUILDING_IMAGE) {
                 setBuildingSrc(FALLBACK_BUILDING_IMAGE);
@@ -122,13 +129,19 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
           />
         </div>
 
-        {/* Sisi Kanan: Foto Interior Laboratorium IPA */}
-        <div className="absolute inset-y-0 right-0 w-1/2 h-full overflow-hidden">
+        {/* Sisi Kanan: Foto Interior Laboratorium dengan Fade In dari Tengah-Kiri */}
+        <div 
+          className="absolute inset-y-0 right-0 w-[62%] h-full overflow-hidden"
+          style={{
+            maskImage: 'linear-gradient(to left, rgba(0,0,0,1) 60%, rgba(0,0,0,0) 100%)',
+            WebkitMaskImage: 'linear-gradient(to left, rgba(0,0,0,1) 60%, rgba(0,0,0,0) 100%)',
+          }}
+        >
           <img
             src={labSrc}
             alt="Laboratorium IPA Terpadu Ar-Rahmah Cendekia"
             referrerPolicy="no-referrer"
-            className="w-full h-full object-cover object-center filter brightness-[0.95] contrast-[1.03] saturate-[1.05] transition-all duration-700"
+            className="w-full h-full object-cover object-center filter brightness-[0.85] contrast-[1.02] saturate-[1.02]"
             onError={() => {
               if (labSrc !== FALLBACK_LAB_IMAGE) {
                 setLabSrc(FALLBACK_LAB_IMAGE);
@@ -137,28 +150,26 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
           />
         </div>
 
-        {/* Seamless Center Blend agar garis sambungan kedua foto menyatu halus */}
-        <div className="absolute inset-y-0 left-1/2 -translate-x-1/2 w-56 bg-gradient-to-r from-transparent via-slate-950/65 to-transparent pointer-events-none" />
-
-        {/* Gradient Overlay Merata untuk Menyatukan Sambungan Dua Foto */}
-        <div className="absolute inset-0 bg-gradient-to-br from-slate-950/70 via-slate-900/45 to-teal-950/75 pointer-events-none" />
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(2,6,23,0.35)_0%,rgba(2,6,23,0.62)_100%)] pointer-events-none" />
+        {/* Dark Slate-Teal Central Wash overlay untuk menyatukan area tengah */}
+        <div className="absolute inset-0 bg-gradient-to-r from-slate-950/40 via-slate-950/75 to-slate-950/40 pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-b from-slate-950/50 via-transparent to-slate-950/70 pointer-events-none" />
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(11,34,41,0.25)_0%,rgba(2,6,23,0.65)_100%)] pointer-events-none" />
 
         {/* Subtle Tech Grid Overlay */}
         <div
-          className="absolute inset-0 opacity-[0.06]"
+          className="absolute inset-0 opacity-[0.05]"
           style={{
             backgroundImage: `
-              linear-gradient(to right, rgba(16, 185, 129, 0.3) 1px, transparent 1px),
-              linear-gradient(to bottom, rgba(14, 165, 233, 0.3) 1px, transparent 1px)
+              linear-gradient(to right, rgba(16, 185, 129, 0.25) 1px, transparent 1px),
+              linear-gradient(to bottom, rgba(14, 165, 233, 0.25) 1px, transparent 1px)
             `,
             backgroundSize: '48px 48px',
           }}
         />
 
         {/* Ambient Soft Glows */}
-        <div className="absolute -top-32 -left-32 w-96 h-96 bg-emerald-500/15 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute -bottom-32 -right-32 w-96 h-96 bg-cyan-500/15 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute -top-32 -left-32 w-96 h-96 bg-emerald-500/12 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute -bottom-32 -right-32 w-96 h-96 bg-cyan-500/12 rounded-full blur-3xl pointer-events-none" />
       </div>
 
       {/* =========================================================================
