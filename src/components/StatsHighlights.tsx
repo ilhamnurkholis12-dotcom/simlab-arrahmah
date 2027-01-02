@@ -27,7 +27,31 @@ export const StatsHighlights: React.FC<StatsHighlightsProps> = ({
   onSelectLabFilter,
   onOpenLowStockModal,
 }) => {
-  const { items, lowStockItems } = useInventory();
+  const { items, lowStockItems, schoolLevelFilter } = useInventory();
+  const filteredItems = useMemo(() => {
+  if (schoolLevelFilter === 'SMP') {
+  return items.filter((item) => item.primaryLab === 'SMP_TERPADU');
+}
+  if (schoolLevelFilter === 'SMA') {
+    return items.filter(
+      (item) =>
+        item.primaryLab === 'FISIKA' ||
+        item.primaryLab === 'KIMIA' ||
+        item.primaryLab === 'BIOLOGI'
+    );
+  }
+  return items;
+}, [items, schoolLevelFilter]);
+
+const filteredLowStockItems = useMemo(() => {
+  if (schoolLevelFilter === 'SMP') {
+    return lowStockItems.filter((item) => item.primaryLab === 'SMP_TERPADU');
+  }
+  if (schoolLevelFilter === 'SMA') {
+    return lowStockItems.filter((item) => item.primaryLab !== 'SMP_TERPADU');
+  }
+  return lowStockItems;
+}, [lowStockItems, schoolLevelFilter]);
 
   // Memoized Combined Pass: 1 single pass over items instead of 10 separate reduce passes
   const {
