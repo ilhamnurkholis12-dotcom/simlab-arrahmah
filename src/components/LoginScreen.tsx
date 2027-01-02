@@ -137,9 +137,12 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
           />
         </div>
 
+        {/* Seamless Center Blend agar garis sambungan kedua foto menyatu halus */}
+        <div className="absolute inset-y-0 left-1/2 -translate-x-1/2 w-56 bg-gradient-to-r from-transparent via-slate-950/65 to-transparent pointer-events-none" />
+
         {/* Gradient Overlay Merata untuk Menyatukan Sambungan Dua Foto */}
-        <div className="absolute inset-0 bg-gradient-to-br from-slate-950/70 via-slate-900/50 to-teal-950/75 pointer-events-none" />
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(2,6,23,0.35)_0%,rgba(2,6,23,0.60)_100%)] pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-br from-slate-950/70 via-slate-900/45 to-teal-950/75 pointer-events-none" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(2,6,23,0.35)_0%,rgba(2,6,23,0.62)_100%)] pointer-events-none" />
 
         {/* Subtle Tech Grid Overlay */}
         <div
@@ -191,7 +194,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
         <div className="w-full max-w-[430px] relative">
           <div className="absolute -inset-1 rounded-[30px] bg-gradient-to-r from-emerald-500/20 via-teal-500/15 to-cyan-500/20 blur-xl opacity-75 -z-10 pointer-events-none" />
 
-          <div className="relative rounded-3xl bg-slate-950/75 backdrop-blur-2xl border border-white/15 p-7 sm:p-9 shadow-[0_25px_70px_-15px_rgba(0,0,0,0.85)]">
+          <div className="relative rounded-3xl bg-slate-950/65 backdrop-blur-xl border border-white/15 p-7 sm:p-9 shadow-[0_25px_70px_-15px_rgba(0,0,0,0.85)]">
             <div className="absolute top-0 left-12 right-12 h-[1px] bg-gradient-to-r from-transparent via-emerald-400/70 to-transparent" />
 
             <div className="text-center mb-7">
@@ -216,8 +219,10 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
               <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-white uppercase">
                 SIMLAB AR-RAHMAH CENDEKIA
               </h1>
-              <p className="mt-1.5 text-xs sm:text-sm text-emerald-100/80 font-medium leading-relaxed max-w-xs mx-auto">
-                Laboratorium IPA Terpadu SMP &amp; SMA IT Ar-Rahmah Cendekia
+              <p className="mt-1.5 text-xs sm:text-sm text-emerald-100/80 font-medium leading-relaxed">
+                Laboratorium IPA Terpadu
+                <br />
+                SMP &amp; SMA IT Ar-Rahmah Cendekia
               </p>
             </div>
 
