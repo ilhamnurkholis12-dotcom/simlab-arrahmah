@@ -1,4 +1,9 @@
 /**
+ * Source code representation of Google Apps Script Code.gs
+ * for easy viewing and 1-click clipboard copying inside SIMLAB.
+ */
+
+export const GAS_CODE_GS_SOURCE = `/**
  * ==============================================================================
  * GOOGLE APPS SCRIPT PRODUCTION DATABASE BACKEND - SIMLAB AR-RAHMAH CENDEKIA
  * ==============================================================================
@@ -412,7 +417,6 @@ function handleGetData(sheetName) {
 }
 
 // ==============================================================================
-// ==============================================================================
 // 4. HANDLER POST (UPSERT ENGINE: 100% ANTI-DUPLIKASI DATA)
 // ==============================================================================
 
@@ -708,56 +712,6 @@ function extractRecordId(item, headers) {
 }
 
 /**
- * Universal Row Finder: Mencari nomor baris (1-based) dari targetId di dalam sheet
- * Memeriksa kolom primary key dan fallback ke kolom ID alternatif lainnya.
- */
-function findRowById(sheet, headers, targetId, sheetName) {
-  if (!targetId) return -1;
-  var lastRow = sheet.getLastRow();
-  if (lastRow <= 1) return -1;
-
-  var cleanTarget = String(targetId).trim().toLowerCase();
-  if (cleanTarget === '') return -1;
-
-  var idKey = getIdKeyForSheet(sheetName).toLowerCase();
-  var candidateColIndices = [];
-
-  for (var c = 0; c < headers.length; c++) {
-    var h = String(headers[c]).trim().toLowerCase();
-    if (h === idKey) {
-      candidateColIndices.unshift(c); // Prioritas tertinggi
-    } else if (
-      h.indexOf('id') !== -1 ||
-      h.indexOf('kode') !== -1 ||
-      h === 'nisn' ||
-      (sheetName === 'Pengguna' && h.indexOf('email') !== -1)
-    ) {
-      candidateColIndices.push(c);
-    }
-  }
-
-  if (candidateColIndices.length === 0) {
-    candidateColIndices.push(0); // Default ke kolom 1
-  }
-
-  var numRows = lastRow - 1;
-  var fullValues = sheet.getRange(2, 1, numRows, headers.length).getValues();
-
-  for (var r = 0; r < fullValues.length; r++) {
-    var row = fullValues[r];
-    for (var k = 0; k < candidateColIndices.length; k++) {
-      var colIdx = candidateColIndices[k];
-      var cellVal = String(row[colIdx] || '').trim().toLowerCase();
-      if (cellVal !== '' && cellVal === cleanTarget) {
-        return r + 2; // Baris riil di spreadsheet (1-indexed + header baris 1)
-      }
-    }
-  }
-
-  return -1;
-}
-
-/**
  * Helper ekstraksi nilai field dengan pencocokan case-insensitive
  */
 function getFieldValue(dataObj, headerName) {
@@ -853,3 +807,4 @@ function createJsonResponse(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj))
     .setMimeType(ContentService.MimeType.JSON);
 }
+`;

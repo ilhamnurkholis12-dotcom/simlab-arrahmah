@@ -25,7 +25,6 @@ import {
 
 interface SettingsPanelProps {
   onNavigateToDashboard: () => void;
-  onOpenGoogleSheetsSync?: () => void;
 }
 
 export const SettingsPanel: React.FC<SettingsPanelProps> = ({
