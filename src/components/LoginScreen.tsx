@@ -8,7 +8,6 @@ import {
   EyeOff,
   ArrowRight,
   ShieldCheck,
-  Sparkles,
   X,
   Building2,
 } from 'lucide-react';
@@ -40,7 +39,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   labImageUrl = DEFAULT_LAB_IMAGE,
   logoImageUrl = DEFAULT_LOGO_IMAGE,
 }) => {
-  const { login, loginAsync, settings, accounts } = useInventory();
+  const { loginAsync, settings, accounts } = useInventory();
   const activeAccounts = accounts && accounts.length > 0 ? accounts : INITIAL_ACCOUNTS;
 
   // Background image state with graceful fallback
@@ -104,8 +103,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   return (
     <div className="relative min-h-screen w-full overflow-hidden flex flex-col justify-between selection:bg-emerald-500 selection:text-white bg-slate-950 font-sans">
       {/* =========================================================================
-          1. SPLIT GRADIENT BACKGROUND (GEDUNG SEKOLAH KIRI | INTERIOR LAB KANAN)
-          Seamless Cross-Fade Blend via CSS Mask Gradient (~30% overlap blend zone)
+          1. SPLIT BACKGROUND (GEDUNG SEKOLAH KIRI | INTERIOR LAB KANAN)
+          Seamless Overlay agar kedua foto menyatu mulus & profesional
           ========================================================================= */}
       <div className="absolute inset-0 z-0 pointer-events-none overflow-hidden select-none">
         {/* Sisi Kiri: Foto Gedung Sekolah */}
@@ -114,7 +113,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
             src={buildingSrc}
             alt="Gedung Sekolah Ar-Rahmah Cendekia"
             referrerPolicy="no-referrer"
-            className="w-full h-full object-cover object-center filter brightness-[1.03] contrast-[1.02] saturate-[1.05] transition-all duration-700"
+            className="w-full h-full object-cover object-center filter brightness-[0.95] contrast-[1.03] saturate-[1.05] transition-all duration-700"
             onError={() => {
               if (buildingSrc !== FALLBACK_BUILDING_IMAGE) {
                 setBuildingSrc(FALLBACK_BUILDING_IMAGE);
@@ -129,7 +128,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
             src={labSrc}
             alt="Laboratorium IPA Terpadu Ar-Rahmah Cendekia"
             referrerPolicy="no-referrer"
-            className="w-full h-full object-cover object-center filter brightness-[1.03] contrast-[1.02] saturate-[1.05] transition-all duration-700"
+            className="w-full h-full object-cover object-center filter brightness-[0.95] contrast-[1.03] saturate-[1.05] transition-all duration-700"
             onError={() => {
               if (labSrc !== FALLBACK_LAB_IMAGE) {
                 setLabSrc(FALLBACK_LAB_IMAGE);
@@ -138,54 +137,25 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
           />
         </div>
 
-        {/* Lapisan Linear Gradient Horizontal Lembut di atas Sambungan Pertengahan */}
-        <div
-          className="absolute inset-0 pointer-events-none"
-          style={{
-            background: 'linear-gradient(to right, transparent 35%, rgba(15, 23, 42, 0.75) 50%, transparent 65%)',
-          }}
-        />
+        {/* Gradient Overlay Merata untuk Menyatukan Sambungan Dua Foto */}
+        <div className="absolute inset-0 bg-gradient-to-br from-slate-950/70 via-slate-900/50 to-teal-950/75 pointer-events-none" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(2,6,23,0.35)_0%,rgba(2,6,23,0.60)_100%)] pointer-events-none" />
 
-        {/* Soft Center Boundary Feathering */}
+        {/* Subtle Tech Grid Overlay */}
         <div
-          className="absolute inset-y-0 left-1/2 -translate-x-1/2 w-48 pointer-events-none"
-          style={{
-            background: 'linear-gradient(to right, transparent, rgba(15, 23, 42, 0.6) 50%, transparent)',
-          }}
-        />
-
-        {/* Gradasi Transparan & Elegan Dark Overlay */}
-        <div className="absolute inset-0 bg-slate-950/20 pointer-events-none" />
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(2,6,23,0.45)_0%,rgba(2,6,23,0.15)_50%,rgba(2,6,23,0.40)_100%)] pointer-events-none" />
-        <div className="absolute inset-0 bg-gradient-to-b from-slate-950/35 via-transparent to-slate-950/45 pointer-events-none" />
-
-        {/* Futuristic Tech Grid Overlay Lines */}
-        <div
-          className="absolute inset-0 opacity-[0.09]"
+          className="absolute inset-0 opacity-[0.06]"
           style={{
             backgroundImage: `
-              linear-gradient(to right, rgba(16, 185, 129, 0.25) 1px, transparent 1px),
-              linear-gradient(to bottom, rgba(14, 165, 233, 0.25) 1px, transparent 1px)
+              linear-gradient(to right, rgba(16, 185, 129, 0.3) 1px, transparent 1px),
+              linear-gradient(to bottom, rgba(14, 165, 233, 0.3) 1px, transparent 1px)
             `,
             backgroundSize: '48px 48px',
           }}
         />
 
-        {/* Glowing Radial Accent Orbs */}
+        {/* Ambient Soft Glows */}
         <div className="absolute -top-32 -left-32 w-96 h-96 bg-emerald-500/15 rounded-full blur-3xl pointer-events-none" />
         <div className="absolute -bottom-32 -right-32 w-96 h-96 bg-cyan-500/15 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[650px] h-[650px] bg-teal-500/10 rounded-full blur-[130px] pointer-events-none" />
-
-        {/* Subtle Ambient Circuit Line Graphic in Center */}
-        <svg
-          className="absolute inset-0 w-full h-full opacity-20 pointer-events-none"
-          xmlns="http://www.w3.org/2000/svg"
-        >
-          <line x1="0" y1="20%" x2="100%" y2="20%" stroke="#10b981" strokeWidth="0.5" strokeDasharray="6 12" />
-          <line x1="0" y1="80%" x2="100%" y2="80%" stroke="#06b6d4" strokeWidth="0.5" strokeDasharray="6 12" />
-          <circle cx="20%" cy="20%" r="3" fill="#10b981" />
-          <circle cx="80%" cy="80%" r="3" fill="#06b6d4" />
-        </svg>
       </div>
 
       {/* =========================================================================
@@ -193,21 +163,21 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
           ========================================================================= */}
       <header className="relative z-20 w-full px-4 sm:px-8 pt-5 pb-3 flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-900/70 border border-emerald-500/30 backdrop-blur-md shadow-sm">
+          <div className="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-950/65 border border-emerald-400/30 backdrop-blur-md shadow-sm">
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
             <span className="text-xs font-semibold text-emerald-300 tracking-wide">
-              SISTEM AKTIF • TAHUN 2026
+              SISTEM AKTIF • TA 2026/2027
             </span>
           </div>
 
-          <div className="hidden md:flex items-center gap-1.5 text-xs text-slate-300 bg-slate-900/60 border border-slate-700/60 px-3 py-1.5 rounded-full backdrop-blur-md">
+          <div className="hidden md:flex items-center gap-1.5 text-xs text-slate-200 bg-slate-950/55 border border-white/15 px-3.5 py-1.5 rounded-full backdrop-blur-md">
             <Building2 className="w-3.5 h-3.5 text-teal-400" />
             <span>SMP &amp; SMA IT Ar-Rahmah Cendekia</span>
           </div>
         </div>
 
         <div className="flex items-center gap-2">
-          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-900/70 border border-emerald-500/30 text-emerald-300 text-xs backdrop-blur-md shadow-sm">
+          <div className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-slate-950/65 border border-emerald-400/30 text-emerald-300 text-xs backdrop-blur-md shadow-sm">
             <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
             <span className="hidden sm:inline font-medium">Portal Terproteksi</span>
           </div>
@@ -215,22 +185,23 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
       </header>
 
       {/* =========================================================================
-          2. FORM LOGIN
+          2. FORM LOGIN (GLASSMORPHISM CARD)
           ========================================================================= */}
       <main className="relative z-20 flex-1 flex items-center justify-center px-4 py-8 sm:py-12">
-        <div className="w-full max-w-[440px] relative">
-          <div className="absolute -inset-1.5 rounded-[32px] bg-gradient-to-r from-emerald-500/25 via-teal-500/20 to-cyan-500/25 blur-xl opacity-80 -z-10 pointer-events-none" />
+        <div className="w-full max-w-[430px] relative">
+          <div className="absolute -inset-1 rounded-[30px] bg-gradient-to-r from-emerald-500/20 via-teal-500/15 to-cyan-500/20 blur-xl opacity-75 -z-10 pointer-events-none" />
 
-          <div className="relative rounded-3xl bg-slate-950/85 backdrop-blur-3xl border border-white/20 p-7 sm:p-9 shadow-[0_25px_70px_-10px_rgba(0,0,0,0.95)] ring-1 ring-emerald-400/30">
-            <div className="absolute top-0 left-12 right-12 h-[1px] bg-gradient-to-r from-transparent via-emerald-400/80 to-transparent" />
+          <div className="relative rounded-3xl bg-slate-950/75 backdrop-blur-2xl border border-white/15 p-7 sm:p-9 shadow-[0_25px_70px_-15px_rgba(0,0,0,0.85)]">
+            <div className="absolute top-0 left-12 right-12 h-[1px] bg-gradient-to-r from-transparent via-emerald-400/70 to-transparent" />
 
             <div className="text-center mb-7">
-              <div className="relative inline-flex items-center justify-center mb-3.5">
-                <div className="w-20 h-20 rounded-2xl bg-gradient-to-tr from-emerald-600/30 via-slate-800/80 to-teal-500/30 border border-emerald-400/40 p-2.5 shadow-xl shadow-emerald-950/80 flex items-center justify-center backdrop-blur-sm group">
+              {/* Logo Bersih & Tegas tanpa kotak hijau & ikon bintang */}
+              <div className="inline-flex items-center justify-center mb-4">
+                <div className="w-20 h-20 rounded-full bg-white p-2 shadow-xl shadow-slate-950/60 ring-2 ring-emerald-400/40 flex items-center justify-center">
                   <img
                     src={resolvedLogoUrl}
                     alt="Logo Resmi SIMLAB Ar-Rahmah Cendekia"
-                    className="w-full h-full object-contain filter drop-shadow-[0_2px_8px_rgba(16,185,129,0.4)] group-hover:scale-105 transition-transform duration-300"
+                    className="w-full h-full object-contain rounded-full"
                     onError={(e) => {
                       if (officialLogoSvg && e.currentTarget.src !== officialLogoSvg) {
                         e.currentTarget.src = officialLogoSvg;
@@ -240,21 +211,18 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                     }}
                   />
                 </div>
-                <div className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-emerald-500 text-slate-950 flex items-center justify-center shadow-md">
-                  <Sparkles className="w-3.5 h-3.5" />
-                </div>
               </div>
 
-              <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-white font-sans uppercase">
+              <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-white uppercase">
                 SIMLAB AR-RAHMAH CENDEKIA
               </h1>
-              <p className="mt-1 text-xs sm:text-sm text-emerald-200/80 font-medium leading-relaxed max-w-xs mx-auto">
+              <p className="mt-1.5 text-xs sm:text-sm text-emerald-100/80 font-medium leading-relaxed max-w-xs mx-auto">
                 Laboratorium IPA Terpadu SMP &amp; SMA IT Ar-Rahmah Cendekia
               </p>
             </div>
 
             {errorMsg && (
-              <div className="mb-5 p-3.5 rounded-xl bg-red-950/70 border border-red-500/40 text-red-200 text-xs flex items-start gap-2.5 backdrop-blur-md animate-shake">
+              <div className="mb-5 p-3.5 rounded-xl bg-red-950/75 border border-red-500/40 text-red-200 text-xs flex items-start gap-2.5 backdrop-blur-md">
                 <X className="w-4 h-4 text-red-400 shrink-0 mt-0.5 cursor-pointer" onClick={() => setErrorMsg('')} />
                 <span className="leading-snug">{errorMsg}</span>
               </div>
@@ -262,7 +230,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
 
             <form onSubmit={handleLogin} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+                <label className="block text-xs font-semibold text-slate-200 mb-1.5">
                   Alamat Email / NIP Petugas
                 </label>
                 <div className="relative group">
@@ -279,14 +247,14 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                     placeholder="nama@guru.sma.belajar.id / NIP"
                     autoComplete="username"
                     required
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-950/60 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/30 transition-all"
+                    className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-900/70 border border-white/15 text-sm text-white placeholder-slate-400 focus:outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/30 transition-all"
                   />
                 </div>
               </div>
 
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label className="block text-xs font-semibold text-slate-300">
+                  <label className="block text-xs font-semibold text-slate-200">
                     Kata Sandi (Password)
                   </label>
                   <button
@@ -313,7 +281,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                     placeholder="Masukkan kata sandi..."
                     autoComplete="current-password"
                     required
-                    className="w-full pl-10 pr-11 py-2.5 rounded-xl bg-slate-950/60 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/30 transition-all"
+                    className="w-full pl-10 pr-11 py-2.5 rounded-xl bg-slate-900/70 border border-white/15 text-sm text-white placeholder-slate-400 focus:outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/30 transition-all"
                   />
                   <button
                     type="button"
@@ -332,19 +300,17 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                     type="checkbox"
                     checked={rememberMe}
                     onChange={(e) => setRememberMe(e.target.checked)}
-                    className="w-4 h-4 rounded bg-slate-950 border-slate-700 text-emerald-600 focus:ring-emerald-500/40 focus:ring-offset-0"
+                    className="w-4 h-4 rounded bg-slate-900 border-white/20 text-emerald-600 focus:ring-emerald-500/40 focus:ring-offset-0"
                   />
                   <span>Ingat saya di perangkat ini</span>
                 </label>
-
-                <span className="text-[11px] text-slate-400">Ver. 2026.1</span>
               </div>
 
               <div className="pt-2">
                 <button
                   type="submit"
                   disabled={isLoading}
-                  className="w-full flex items-center justify-center gap-2.5 py-3 px-4 rounded-xl text-sm font-bold text-white bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 hover:from-emerald-500 hover:to-teal-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/50 shadow-lg shadow-emerald-950/70 border border-emerald-400/30 transition-all disabled:opacity-60 disabled:cursor-not-allowed group active:scale-[0.99]"
+                  className="w-full flex items-center justify-center gap-2.5 py-3 px-4 rounded-xl text-sm font-bold text-white bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 hover:from-emerald-500 hover:to-teal-600 focus:outline-none focus:ring-2 focus:ring-emerald-400/50 shadow-lg shadow-emerald-950/60 border border-emerald-400/30 transition-all disabled:opacity-60 disabled:cursor-not-allowed group active:scale-[0.99] cursor-pointer"
                 >
                   {isLoading ? (
                     <>
@@ -361,7 +327,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
               </div>
             </form>
 
-            <div className="mt-6 pt-4 border-t border-slate-800/80 flex items-center justify-center gap-2 text-[11px] text-slate-400">
+            <div className="mt-6 pt-4 border-t border-white/10 flex items-center justify-center gap-2 text-[11px] text-slate-300">
               <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
               <span>Sesi Terenkripsi &amp; Otorisasi Multi-Level (RBAC)</span>
             </div>
@@ -372,15 +338,17 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
       {/* =========================================================================
           FOOTER
           ========================================================================= */}
-      <footer className="relative z-20 w-full px-4 sm:px-8 py-4 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-400 border-t border-slate-800/40 bg-slate-950/60 backdrop-blur-md">
+      <footer className="relative z-20 w-full px-4 sm:px-8 py-4 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-300 border-t border-white/10 bg-slate-950/65 backdrop-blur-md">
         <div className="flex items-center gap-2 mb-2 sm:mb-0">
-          <span>&copy; 2026 Laboratorium IPA Terpadu Ar-Rahmah Cendekia</span>
-          <span className="hidden sm:inline text-slate-600">•</span>
+          <span>&copy; 2026/2027 Laboratorium IPA Terpadu Ar-Rahmah Cendekia</span>
+          <span className="hidden sm:inline text-slate-500">•</span>
           <span className="hidden sm:inline text-slate-400">Kota Tangerang</span>
         </div>
 
-        <div className="flex items-center gap-4 text-[11px]">
+        <div className="flex items-center gap-3 text-[11px]">
           <span className="text-emerald-400 font-medium">Fisika • Kimia • Biologi • IPA SMP</span>
+          <span className="text-slate-600">|</span>
+          <span className="text-slate-400">Ver. 2026.1</span>
         </div>
       </footer>
     </div>

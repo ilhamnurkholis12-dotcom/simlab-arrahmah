@@ -141,7 +141,7 @@ try {
             $rowString = strtolower(implode(' ', array_filter($row)));
 
             // Deteksi pembatas vertikal Tabel 2: Stok Masuk Baru
-            if (strpos($rowString, 'stok masuk') !== false || strpos($rowString, 'masuk baru') !== false || strpos($rowString, 'ta 2026') !== false) {
+            if (strpos($rowString, 'stok masuk') !== false || strpos($rowString, 'masuk baru') !== false || strpos($rowString, 'ta 2026/2027') !== false) {
                 $isSection2 = true;
                 continue;
             }

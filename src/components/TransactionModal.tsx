@@ -46,7 +46,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
       setQuantity(1);
       setDate(new Date().toISOString().split('T')[0]);
       setPicName(currentUser?.name || '');
-      setPurpose(defaultType === 'IN' ? 'Pengadaan Sekolah TA 2026' : 'Praktikum Siswa');
+      setPurpose(defaultType === 'IN' ? 'Pengadaan Sekolah TA 2026/2027' : 'Praktikum Siswa');
       setErrorMsg('');
     }
   }, [isOpen, selectedItem, defaultType, items, currentUser]);

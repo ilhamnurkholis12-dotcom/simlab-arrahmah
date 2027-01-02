@@ -265,7 +265,7 @@ app.post('/api/inventory/import-excel', upload.single('excel_file'), async (req,
         const rowStr = row.join(' ').toLowerCase();
 
         // Deteksi pembatas vertikal Tabel 2: Stok Masuk Baru
-        if (rowStr.includes('stok masuk') || rowStr.includes('masuk baru') || rowStr.includes('ta 2026') || rowStr.includes('pengadaan baru')) {
+        if (rowStr.includes('stok masuk') || rowStr.includes('masuk baru') || rowStr.includes('ta 2026/2027') || rowStr.includes('pengadaan baru')) {
           isSection2 = true;
           continue;
         }
@@ -604,7 +604,7 @@ try {
             $rowString = strtolower(implode(' ', array_filter($row)));
 
             // Deteksi pembatas vertikal Tabel 2: Stok Masuk Baru
-            if (strpos($rowString, 'stok masuk') !== false || strpos($rowString, 'masuk baru') !== false || strpos($rowString, 'ta 2026') !== false) {
+            if (strpos($rowString, 'stok masuk') !== false || strpos($rowString, 'masuk baru') !== false || strpos($rowString, 'ta 2026/2027') !== false) {
                 $isSection2 = true;
                 continue;
             }
